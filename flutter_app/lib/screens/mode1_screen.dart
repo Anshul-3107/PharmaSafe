@@ -1,0 +1,622 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../models/triage_models.dart';
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/pharma_widgets.dart';
+
+class Mode1Screen extends StatefulWidget {
+  const Mode1Screen({super.key});
+
+  @override
+  State<Mode1Screen> createState() => _Mode1ScreenState();
+}
+
+class _Mode1ScreenState extends State<Mode1Screen> {
+  final _textCtrl = TextEditingController();
+  final _selectedChips = <String>{};
+  final _selectedRedFlags = <String>{};
+  String _bodyPart = 'face_head';
+  double? _durationDays = 3;
+  bool _pregnantOrNursing = false;
+  bool _loading = false;
+  String? _error;
+  Mode1Response? _result;
+
+  static const _skinChips = {
+    'itchy',
+    'intense_night_itch',
+    'redness',
+    'ring_border',
+    'scaly_flaky',
+    'thick_scaly_plaque',
+    'dry_cracked',
+    'blisters_fluid',
+    'painful_tingling',
+    'one_sided_rash',
+    'pus_bumps',
+    'crusting_oozing',
+    'spreading_redness',
+    'hives_welts',
+    'white_patches',
+    'clogged_pores',
+  };
+
+  static const _woundChips = {
+    'painful_burn',
+    'raw_broken_skin',
+    'open_wound',
+    'bleeding',
+    'swelling',
+  };
+
+  static const _generalChips = {
+    'fever',
+    'cough_cold_eyes',
+    'sore_throat',
+    'mouth_sores',
+    'swollen_lymph_nodes',
+    'stomach_nausea',
+    'headache_pain',
+    'joint_muscle_pain',
+  };
+
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _analyze() async {
+    if (_selectedChips.isEmpty && _textCtrl.text.trim().isEmpty) {
+      setState(() {
+        _error = 'Select at least one symptom chip or type what you feel.';
+      });
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    final state = context.read<AppState>();
+    final client = state.apiClient;
+    try {
+      final resp = await client.analyzeMode1(
+        symptomText: _textCtrl.text,
+        symptomChips: _selectedChips.toList(),
+        bodyPart: _bodyPart,
+        durationDays: _durationDays,
+        reportedRedFlags: _selectedRedFlags.toList(),
+        pregnantOrNursing: _pregnantOrNursing,
+      );
+      if (!mounted) return;
+      setState(() => _result = resp);
+
+      await state.addHistoryRecord(
+        SavedScanRecord(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          mode: 'mode1',
+          title: resp.triage?.displayName ??
+              prettifySnakeLabel(resp.top1?.label ?? 'Symptom Check'),
+          urgency: resp.triage?.urgency ?? 'pharmacist_or_gp',
+          summary: _selectedChips.isNotEmpty
+              ? _selectedChips.map(prettifySnakeLabel).take(4).join(', ')
+              : _textCtrl.text.trim(),
+          createdAtIso: DateTime.now().toIso8601String(),
+          details: {
+            'inputs': {
+              'symptom_chips': _selectedChips.toList(),
+              'symptom_text': _textCtrl.text.trim(),
+              'body_part': _bodyPart,
+              'duration_days': _durationDays,
+              'reported_red_flags': _selectedRedFlags.toList(),
+              'pregnant_or_nursing': _pregnantOrNursing,
+            },
+            if (resp.rawJson != null) 'response': resp.rawJson,
+          },
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      client.dispose();
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _sendToFusion() {
+    context.read<AppState>().handoffSymptomsToMode2Fusion(
+          PendingFusionContext(
+            symptomText: _textCtrl.text,
+            symptomChips: _selectedChips.toList(),
+            bodyPart: _bodyPart,
+            durationDays: _durationDays,
+            reportedRedFlags: _selectedRedFlags.toList(),
+            pregnantOrNursing: _pregnantOrNursing,
+          ),
+        );
+  }
+
+  void _reset() {
+    setState(() {
+      _selectedChips.clear();
+      _selectedRedFlags.clear();
+      _textCtrl.clear();
+      _result = null;
+      _error = null;
+      _pregnantOrNursing = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final catalog = state.catalog;
+    final pharma = context.pharma;
+    final cs = Theme.of(context).colorScheme;
+
+    final chipMap = {for (final c in catalog.symptomChips) c.id: c};
+    List<SymptomChip> filterGroup(Set<String> ids) => ids
+        .where(chipMap.containsKey)
+        .map((id) => chipMap[id]!)
+        .toList();
+
+    final skincareChips = catalog.symptomChips
+        .where((c) =>
+            !_skinChips.contains(c.id) &&
+            !_woundChips.contains(c.id) &&
+            !_generalChips.contains(c.id))
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => context.read<AppState>().goBackTab(),
+        ),
+        title: const Text('Symptom Check'),
+        actions: [
+          if (_selectedChips.isNotEmpty || _result != null)
+            TextButton.icon(
+              onPressed: _reset,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Reset'),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+        children: [
+          // Header banner
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [pharma.mode1Primary, pharma.mode1Secondary],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.touch_app_rounded, color: Colors.white, size: 28),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Tap what you feel below — no photo required. Combine with a photo later for Fusion accuracy.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Symptom Groups
+          _ChipSectionCard(
+            title: 'Skin & Rash Symptoms',
+            icon: Icons.grain_rounded,
+            accent: pharma.mode1Primary,
+            chips: filterGroup(_skinChips),
+            selected: _selectedChips,
+            onToggle: _toggleChip,
+          ),
+          const SizedBox(height: 12),
+          _ChipSectionCard(
+            title: 'Wounds & Burns',
+            icon: Icons.healing_rounded,
+            accent: pharma.urgentCare,
+            chips: filterGroup(_woundChips),
+            selected: _selectedChips,
+            onToggle: _toggleChip,
+          ),
+          const SizedBox(height: 12),
+          _ChipSectionCard(
+            title: 'General / Systemic & Skincare',
+            icon: Icons.thermostat_rounded,
+            accent: pharma.mode3Primary,
+            chips: [...filterGroup(_generalChips), ...skincareChips],
+            selected: _selectedChips,
+            onToggle: _toggleChip,
+          ),
+          const SizedBox(height: 14),
+
+          // Body Part & Duration
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Affected Area & Duration',
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: catalog.bodyParts.map((part) {
+                      final selected = _bodyPart == part;
+                      return ChoiceChip(
+                        label: Text(prettifySnakeLabel(part)),
+                        selected: selected,
+                        selectedColor:
+                            pharma.mode1Primary.withValues(alpha: 0.22),
+                        onSelected: (_) => setState(() => _bodyPart = part),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'How long has it been present?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: pharma.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ('< 3 days', 2.0),
+                      ('3–7 days', 5.0),
+                      ('1–2 weeks', 10.0),
+                      ('2+ weeks', 21.0),
+                    ].map((opt) {
+                      final selected = _durationDays == opt.$2;
+                      return ChoiceChip(
+                        label: Text(opt.$1),
+                        selected: selected,
+                        selectedColor:
+                            pharma.mode1Primary.withValues(alpha: 0.22),
+                        onSelected: (_) =>
+                            setState(() => _durationDays = opt.$2),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Pregnant or nursing',
+                      style:
+                          TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Adds pregnancy medication safety check',
+                      style: TextStyle(fontSize: 12.5, color: pharma.textMuted),
+                    ),
+                    value: _pregnantOrNursing,
+                    onChanged: (v) => setState(() => _pregnantOrNursing = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Red Flags Accordion
+          Card(
+            child: ExpansionTile(
+              shape: const Border(),
+              leading: Icon(Icons.emergency_outlined, color: pharma.emergency),
+              title: Text(
+                _selectedRedFlags.isEmpty
+                    ? 'Urgent Red-Flag Safety Check (Optional)'
+                    : 'Red Flags Checked (${_selectedRedFlags.length})',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _selectedRedFlags.isEmpty
+                      ? cs.onSurface
+                      : pharma.emergency,
+                ),
+              ),
+              subtitle: Text(
+                'Check any serious symptoms like breathing trouble or high fever',
+                style: TextStyle(fontSize: 12, color: pharma.textMuted),
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: catalog.redFlagChips.map((flag) {
+                    final selected = _selectedRedFlags.contains(flag);
+                    return FilterChip(
+                      label: Text(prettifySnakeLabel(flag)),
+                      selected: selected,
+                      selectedColor: pharma.emergency.withValues(alpha: 0.22),
+                      checkmarkColor: pharma.emergency,
+                      onSelected: (v) {
+                        setState(() {
+                          if (v) {
+                            _selectedRedFlags.add(flag);
+                          } else {
+                            _selectedRedFlags.remove(flag);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Optional Text Box
+          TextField(
+            controller: _textCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Anything else to mention? (Optional)',
+              hintText: 'e.g. started after new soap, itchy at night...',
+              prefixIcon: Icon(Icons.notes_rounded),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          if (_error != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: pharma.emergency.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: pharma.emergency.withValues(alpha: 0.4)),
+              ),
+              child: Text(
+                _error!,
+                style: TextStyle(color: pharma.emergency, fontSize: 13.5),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _loading ? null : _analyze,
+              style: FilledButton.styleFrom(
+                backgroundColor: pharma.mode1Primary,
+                foregroundColor: Colors.white,
+              ),
+              icon: _loading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.psychology_rounded),
+              label: Text(
+                _loading ? 'Analyzing Symptoms...' : 'Analyze My Symptoms',
+              ),
+            ),
+          ),
+
+          if (_result != null) ...[
+            const SizedBox(height: 24),
+            if (_result!.triage != null)
+              UrgencyBannerCard(
+                triage: _result!.triage!,
+                status: _result!.status,
+              ),
+            const SizedBox(height: 12),
+
+            // Seamless Next Mode Routing Card
+            if (_result!.recommendedNextMode == 'mode2_photo_scan') ...[
+              _NextStepActionCard(
+                title: 'Confirm with a Skin Photo',
+                subtitle:
+                    'Attach a close-up photo while keeping your selected symptoms for higher screening accuracy.',
+                buttonLabel: 'Add Photo to Confirm',
+                icon: Icons.add_a_photo_rounded,
+                colors: [pharma.mode2Primary, pharma.mode2Secondary],
+                onPressed: _sendToFusion,
+              ),
+              const SizedBox(height: 12),
+            ] else if (_result!.recommendedNextMode ==
+                'mode3_skincare_scan') ...[
+              _NextStepActionCard(
+                title: 'Build Your AM/PM Skincare Routine',
+                subtitle:
+                    'Open Skincare Studio to detect facial traits and generate a safe AM/PM routine.',
+                buttonLabel: 'Open Skincare Studio',
+                icon: Icons.auto_awesome_rounded,
+                colors: [pharma.mode3Primary, pharma.mode3Secondary],
+                onPressed: () => state.setTab(3),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            DifferentialProbCard(
+              title: 'Top-3 Symptom Differential',
+              items: _result!.top3Differential,
+              accentColor: pharma.mode1Primary,
+            ),
+            const SizedBox(height: 12),
+            if (_result!.triage != null)
+              TriageGuidanceCards(triage: _result!.triage!),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _toggleChip(String id) {
+    setState(() {
+      if (_selectedChips.contains(id)) {
+        _selectedChips.remove(id);
+      } else {
+        _selectedChips.add(id);
+      }
+    });
+  }
+}
+
+class _ChipSectionCard extends StatelessWidget {
+  const _ChipSectionCard({
+    required this.title,
+    required this.icon,
+    required this.accent,
+    required this.chips,
+    required this.selected,
+    required this.onToggle,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color accent;
+  final List<SymptomChip> chips;
+  final Set<String> selected;
+  final ValueChanged<String> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 19, color: accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: chips.map((chip) {
+                final isSel = selected.contains(chip.id);
+                return FilterChip(
+                  label: Text(chip.label),
+                  selected: isSel,
+                  selectedColor: accent.withValues(alpha: 0.22),
+                  checkmarkColor: accent,
+                  onSelected: (_) => onToggle(chip.id),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NextStepActionCard extends StatelessWidget {
+  const _NextStepActionCard({
+    required this.title,
+    required this.subtitle,
+    required this.buttonLabel,
+    required this.icon,
+    required this.colors,
+    required this.onPressed,
+  });
+
+  final String title;
+  final String subtitle;
+  final String buttonLabel;
+  final IconData icon;
+  final List<Color> colors;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: colors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.92),
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: onPressed,
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: colors.first,
+              ),
+              icon: Icon(icon),
+              label: Text(buttonLabel),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

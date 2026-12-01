@@ -1,0 +1,541 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:pharmasafe_app/main.dart';
+import 'package:pharmasafe_app/models/triage_models.dart';
+import 'package:pharmasafe_app/screens/mode1_screen.dart';
+import 'package:pharmasafe_app/screens/mode2_screen.dart';
+import 'package:pharmasafe_app/state/app_state.dart';
+import 'package:pharmasafe_app/theme/app_theme.dart';
+
+void _assertNeutralDarkColor(Color color, String label) {
+  final r = (color.r * 255).round();
+  final g = (color.g * 255).round();
+  final b = (color.b * 255).round();
+  // Neutral charcoal/black must never lean bluish (b significantly higher than r/g)
+  expect(
+    b - r <= 5 && b - g <= 5,
+    isTrue,
+    reason: '$label ($r,$g,$b) must be neutral dark, not bluish',
+  );
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Dark theme uses pure neutral blacks/charcoals without bluish tint', () {
+    final dark = AppTheme.darkTheme();
+    _assertNeutralDarkColor(dark.scaffoldBackgroundColor, 'scaffoldBg');
+    _assertNeutralDarkColor(dark.colorScheme.surface, 'surface');
+    _assertNeutralDarkColor(
+      dark.colorScheme.surfaceContainer,
+      'surfaceContainer',
+    );
+    _assertNeutralDarkColor(
+      dark.colorScheme.surfaceContainerHigh,
+      'surfaceContainerHigh',
+    );
+    expect(dark.cardTheme.surfaceTintColor, Colors.transparent);
+    expect(dark.appBarTheme.surfaceTintColor, Colors.transparent);
+    expect(dark.navigationBarTheme.surfaceTintColor, Colors.transparent);
+  });
+
+  test('API models parse backend JSON contracts accurately', () {
+    final m1 = Mode1Response.fromJson({
+      'mode': 'mode1',
+      'status': 'confident',
+      'top1': {'class_id': 3, 'label': 'fungal_ringworm', 'probability': 0.84},
+      'top3_differential': [
+        {'class_id': 3, 'label': 'fungal_ringworm', 'probability': 0.84},
+        {'class_id': 1, 'label': 'eczema_dermatitis', 'probability': 0.11},
+      ],
+      'recommended_next_mode': 'mode2_photo_scan',
+      'triage': {
+        'display_name': 'Fungal Skin Infection (Tinea / Ringworm)',
+        'category': 'infectious_fungal',
+        'urgency': 'pharmacist_or_gp',
+        'urgency_escalated': false,
+        'contagious': true,
+        'contagious_note': 'Spreads via skin contact.',
+        'cautions': [],
+        'first_aid_and_care': ['Keep dry.'],
+        'otc_guidance': ['Terbinafine 1% cream.'],
+        'do_not_do': ['Do not apply steroid creams.'],
+        'red_flags': ['Scalp involvement.'],
+        'disclaimer': 'Informational only.',
+      },
+    });
+    expect(m1.top1?.label, 'fungal_ringworm');
+    expect(m1.recommendedNextMode, 'mode2_photo_scan');
+    expect(m1.triage?.contagious, isTrue);
+
+    final m2Retake = Mode2Response.fromJson({
+      'mode': 'mode2',
+      'status': 'retake_required',
+      'quality': {
+        'passed': false,
+        'quality_grade': 'poor',
+        'width': 64,
+        'height': 64,
+        'blur_score': 8.2,
+        'mean_brightness': 18.0,
+        'skin_pixel_ratio': 0.01,
+        'warnings': [],
+        'blocking_reasons': ['Photo is too blurry.'],
+      },
+      'triage': {
+        'display_name': 'Uncertain',
+        'category': 'uncertain',
+        'urgency': 'pharmacist_or_gp',
+        'urgency_escalated': false,
+        'contagious': null,
+        'contagious_note': '',
+        'cautions': [],
+        'first_aid_and_care': [],
+        'otc_guidance': [],
+        'do_not_do': [],
+        'red_flags': [],
+        'disclaimer': 'Informational only.',
+      },
+    });
+    expect(m2Retake.isRetakeRequired, isTrue);
+    expect(m2Retake.quality.blockingReasons, contains('Photo is too blurry.'));
+
+    final m3 = Mode3Response.fromJson({
+      'mode': 'mode3',
+      'status': 'ok',
+      'quality': {
+        'passed': true,
+        'quality_grade': 'good',
+        'width': 512,
+        'height': 512,
+        'blur_score': 85.0,
+        'mean_brightness': 140.0,
+        'skin_pixel_ratio': 0.45,
+        'warnings': [],
+        'blocking_reasons': [],
+      },
+      'traits': [
+        {
+          'trait_id': 0,
+          'trait': 'acne_blemishes',
+          'display_name': 'Acne & Blemishes',
+          'probability': 0.89,
+          'threshold': 0.5,
+          'detected': true,
+        }
+      ],
+      'detected_traits': ['acne_blemishes'],
+      'routine': {
+        'inferred_profile': {'skin_type': 'Oily'},
+        'targeted_traits': [
+          {'trait': 'acne_blemishes', 'display_name': 'Acne & Blemishes'}
+        ],
+        'am_routine': {
+          'step_1_cleanse': 'Gentle gel cleanser',
+          'step_2_actives': [
+            {'ingredient': 'Niacinamide', 'concentration': '4%'}
+          ],
+          'step_3_moisturize': 'Oil-free gel-cream',
+          'step_4_protect': 'SPF 50+',
+        },
+        'pm_routine': {
+          'step_1_cleanse': 'Gentle gel cleanser',
+          'step_2_schedule': {
+            'mode': 'alternating_nights',
+            'night_a': [
+              {'ingredient': 'Retinol', 'concentration': '0.2%'}
+            ],
+            'night_b': [
+              {'ingredient': 'Salicylic Acid', 'concentration': '2%'}
+            ],
+            'note': 'Alternate Night A and Night B.',
+          },
+          'step_3_moisturize': 'Oil-free gel-cream',
+        },
+        'active_conflicts_resolved': ['Separated Retinol and Salicylic Acid.'],
+        'safety_warnings': [],
+        'disclaimer': 'Cosmetic guidance only.',
+      },
+      'gradcam_trait': 'acne_blemishes',
+      'gradcam_overlay_png_base64': base64Encode([137, 80, 78, 71]),
+    });
+    expect(m3.routine?.pmRoutine.step2Schedule.isAlternating, isTrue);
+    expect(m3.gradcamBytes, isNotNull);
+  });
+
+  testWidgets('Theme switcher changes Light/Dark/System and tabs navigate', (
+    tester,
+  ) async {
+    final appState = AppState();
+    await tester.pumpWidget(PharmaSafeApp(appState: appState));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PharmaSafe'), findsOneWidget);
+    expect(find.text('Skin & Wound Photo Scan'), findsOneWidget);
+
+    // Home should not contain dev status, theme switcher, or local history
+    expect(AppState.defaultBaseUrl, 'http://127.0.0.1:8000/api/v1');
+    expect(find.text('Auto'), findsNothing);
+    expect(find.text('Recent Local Checks'), findsNothing);
+    expect(find.text('API Offline'), findsNothing);
+    expect(find.text('API Online'), findsNothing);
+
+    await appState.addHistoryRecord(
+      const SavedScanRecord(
+        id: 'test-1',
+        mode: 'mode2',
+        title: 'Eczema Screening',
+        urgency: 'self_care',
+        summary: 'Top visual match 88%',
+        createdAtIso: '2026-12-01T18:30:00Z',
+        details: {
+          'inputs': {
+            'reported_red_flags': <String>[],
+          },
+          'response': {
+            'status': 'confident',
+            'quality': {
+              'passed': true,
+              'quality_grade': 'good',
+              'width': 512,
+              'height': 512,
+              'blur_score': 92.0,
+              'mean_brightness': 138.0,
+              'skin_pixel_ratio': 0.54,
+              'warnings': <String>[],
+              'blocking_reasons': <String>[],
+            },
+            'top1': {
+              'class_id': 1,
+              'label': 'eczema_dermatitis',
+              'probability': 0.88,
+            },
+            'top3_differential': [
+              {
+                'class_id': 1,
+                'label': 'eczema_dermatitis',
+                'probability': 0.88,
+              },
+              {
+                'class_id': 2,
+                'label': 'contact_dermatitis',
+                'probability': 0.09,
+              },
+            ],
+            'triage': {
+              'display_name': 'Eczema / Dermatitis Screening',
+              'category': 'inflammatory',
+              'urgency': 'self_care',
+              'urgency_escalated': false,
+              'contagious': false,
+              'contagious_note': 'Eczema is not contagious.',
+              'cautions': ['Patch test new moisturizers first.'],
+              'first_aid_and_care': ['Apply fragrance-free ceramide cream.'],
+              'otc_guidance': ['Short-term 1% hydrocortisone for flare-ups.'],
+              'do_not_do': ['Avoid harsh fragranced soaps.'],
+              'red_flags': ['Honey-colored oozing or spreading warmth.'],
+              'disclaimer': 'Informational screening only.',
+            },
+          },
+        },
+      ),
+    );
+
+    // Open Settings and switch theme Dark -> Light -> System Default
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backend API Connection'), findsNothing);
+    expect(find.text('Privacy & Local Storage'), findsNothing);
+
+    // Inline history list should NOT be on Settings; only the History button
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('1 saved check on this device'), findsOneWidget);
+    expect(find.text('Eczema Screening'), findsNothing);
+    expect(find.text('Clear All'), findsNothing);
+
+    await tester.tap(find.text('Dark Theme'));
+    await tester.pumpAndSettle();
+    expect(appState.themeMode, ThemeMode.dark);
+
+    await tester.tap(find.text('Light Theme'));
+    await tester.pumpAndSettle();
+    expect(appState.themeMode, ThemeMode.light);
+
+    await tester.tap(find.text('System Default'));
+    await tester.pumpAndSettle();
+    expect(appState.themeMode, ThemeMode.system);
+
+    // Tap History button -> navigates to History page
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan History'), findsOneWidget);
+    expect(find.text('Eczema Screening'), findsOneWidget);
+    expect(find.text('Clear All'), findsOneWidget);
+
+    // Tap history item -> navigates to History Detail page with full details
+    await tester.tap(find.text('Eczema Screening'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skin Scan Details'), findsOneWidget);
+    expect(find.text('Eczema / Dermatitis Screening'), findsOneWidget);
+    expect(find.text('Visual AI Top-3 Differential'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Apply fragrance-free ceramide cream.'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Apply fragrance-free ceramide cream.'), findsOneWidget);
+
+    // Back from Detail -> History -> Settings -> Home
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Scan History'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.textContaining('MODE 1'), findsNothing);
+    expect(find.textContaining('MODE 2'), findsNothing);
+    expect(find.textContaining('MODE 3'), findsNothing);
+    expect(find.textContaining('Mode 1'), findsNothing);
+    expect(find.textContaining('Mode 2'), findsNothing);
+    expect(find.textContaining('Mode 3'), findsNothing);
+
+    // Navigate via Home dashboard cards and return with AppBar back arrow
+    await tester.tap(find.text('Check Symptoms First'));
+    await tester.pumpAndSettle();
+    expect(find.text('Symptom Check'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Mode1Screen),
+        matching: find.byTooltip('Back'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Skin & Wound Photo Scan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medical Skin Scan'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Mode2Screen),
+        matching: find.byTooltip('Back'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Skincare & Face Routine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skincare Studio'), findsOneWidget);
+  });
+
+  testWidgets('Home and all tabs render without horizontal overflow on narrow phones', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final appState = AppState();
+    await appState.addHistoryRecord(
+      const SavedScanRecord(
+        id: 'overflow-1',
+        mode: 'mode3',
+        title: 'Skincare Face Analysis',
+        urgency: 'self_care',
+        summary: 'Routine for Under-Eye Dark Circles, Fine Lines & Aging',
+        createdAtIso: '2026-12-01T19:04:00Z',
+      ),
+    );
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 780),
+          textScaler: TextScaler.linear(1.25),
+        ),
+        child: PharmaSafeApp(appState: appState),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skin & Wound Photo Scan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.scrollUntilVisible(
+      find.text('History'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skincare Face Analysis'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AppBar back arrow and back stack return to previous screen before quitting', (
+    tester,
+  ) async {
+    final appState = AppState();
+    await tester.pumpWidget(PharmaSafeApp(appState: appState));
+    await tester.pumpAndSettle();
+
+    expect(appState.activeTabIndex, 0);
+    expect(appState.canGoBackTab, isFalse);
+
+    // Home -> Symptoms (1) -> Skin Scan (2) via Fusion handoff
+    await tester.tap(find.text('Check Symptoms First'));
+    await tester.pumpAndSettle();
+    expect(appState.activeTabIndex, 1);
+    expect(appState.canGoBackTab, isTrue);
+
+    appState.handoffSymptomsToMode2Fusion(
+      const PendingFusionContext(
+        symptomText: 'itchy rash',
+        symptomChips: ['itchy'],
+        bodyPart: 'arms_legs',
+        reportedRedFlags: [],
+        pregnantOrNursing: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(appState.activeTabIndex, 2);
+
+    // Tap AppBar back arrow on Skin Scan -> goes back to Symptoms (1)
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Mode2Screen),
+        matching: find.byTooltip('Back'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(appState.activeTabIndex, 1);
+
+    // Tap AppBar back arrow on Symptoms -> goes back to Home (0)
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Mode1Screen),
+        matching: find.byTooltip('Back'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(appState.activeTabIndex, 0);
+    expect(appState.canGoBackTab, isFalse);
+  });
+
+  testWidgets('Home hides saved routine and HistoryDetail shows full skincare details', (
+    tester,
+  ) async {
+    final sampleMode3Json = {
+      'mode': 'mode3',
+      'status': 'ok',
+      'quality': {
+        'passed': true,
+        'quality_grade': 'good',
+        'width': 512,
+        'height': 512,
+        'blur_score': 85.0,
+        'mean_brightness': 140.0,
+        'skin_pixel_ratio': 0.45,
+        'warnings': <String>[],
+        'blocking_reasons': <String>[],
+      },
+      'traits': [
+        {
+          'trait_id': 0,
+          'trait': 'acne_blemishes',
+          'display_name': 'Acne & Blemishes',
+          'probability': 0.89,
+          'threshold': 0.5,
+          'detected': true,
+        }
+      ],
+      'detected_traits': ['acne_blemishes'],
+      'routine': {
+        'inferred_profile': {'skin_type': 'Oily'},
+        'targeted_traits': [
+          {'trait': 'acne_blemishes', 'display_name': 'Acne & Blemishes'}
+        ],
+        'am_routine': {
+          'step_1_cleanse': 'Gentle gel cleanser',
+          'step_2_actives': [
+            {'ingredient': 'Niacinamide', 'concentration': '4%'}
+          ],
+          'step_3_moisturize': 'Oil-free gel-cream',
+          'step_4_protect': 'SPF 50+',
+        },
+        'pm_routine': {
+          'step_1_cleanse': 'Gentle gel cleanser',
+          'step_2_schedule': {
+            'mode': 'alternating_nights',
+            'night_a': [
+              {'ingredient': 'Retinol', 'concentration': '0.2%'}
+            ],
+            'night_b': [
+              {'ingredient': 'Salicylic Acid', 'concentration': '2%'}
+            ],
+            'note': 'Alternate Night A and Night B.',
+          },
+          'step_3_moisturize': 'Oil-free gel-cream',
+        },
+        'active_conflicts_resolved': ['Separated Retinol and Salicylic Acid.'],
+        'safety_warnings': <String>[],
+        'disclaimer': 'Cosmetic guidance only.',
+      },
+    };
+
+    SharedPreferences.setMockInitialValues({
+      'pharmasafe_saved_routine': jsonEncode(sampleMode3Json),
+      'pharmasafe_scan_history': jsonEncode([
+        {
+          'id': 'legacy-mode3',
+          'mode': 'mode3',
+          'title': 'Skincare Face Analysis',
+          'urgency': 'self_care',
+          'summary': 'Routine for Acne & Blemishes',
+          'created_at_iso': '2026-12-01T19:00:00Z',
+        },
+      ]),
+    });
+
+    final appState = AppState();
+    await appState.init();
+    await tester.pumpWidget(PharmaSafeApp(appState: appState));
+    await tester.pumpAndSettle();
+
+    // Home must NOT display saved routine / history banner
+    expect(find.text('MY SAVED AM/PM ROUTINE'), findsNothing);
+
+    // Navigate Settings -> History -> Skincare Face Analysis -> full details
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skincare Face Analysis'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Skincare Analysis Details'), findsOneWidget);
+    expect(find.text('Detected Facial Traits'), findsOneWidget);
+    expect(find.text('AM Morning Routine'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('PM Evening Routine'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('PM Evening Routine'), findsOneWidget);
+  });
+}

@@ -1,0 +1,218 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../models/triage_models.dart';
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/pharma_widgets.dart';
+import 'history_detail_screen.dart';
+
+class HistoryScreen extends StatelessWidget {
+  const HistoryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
+    final pharma = context.pharma;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Scan History'),
+        actions: [
+          if (state.history.isNotEmpty)
+            TextButton.icon(
+              onPressed: () async {
+                await state.clearHistory();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Scan history cleared.')),
+                );
+              },
+              icon: const Icon(Icons.delete_sweep_rounded, size: 18),
+              label: const Text('Clear All'),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Stored privately on this device. Tap any entry to view full details.',
+              style: TextStyle(fontSize: 13, color: pharma.textMuted),
+            ),
+          ),
+          if (state.history.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.shield_outlined,
+                        color: pharma.textMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'No saved checks yet. Your symptom checks, skin scans, and skincare analyses will appear here.',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: pharma.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ...state.history.map((item) => _HistoryListCard(record: item)),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryListCard extends StatelessWidget {
+  const _HistoryListCard({required this.record});
+
+  final SavedScanRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final pharma = context.pharma;
+    final badgeColor = switch (record.mode) {
+      'mode2' || 'fusion' => pharma.mode2Primary,
+      'mode3' => pharma.mode3Primary,
+      _ => pharma.mode1Primary,
+    };
+    final modeLabel = switch (record.mode) {
+      'mode2' => 'Skin Scan',
+      'fusion' => 'Combined Scan',
+      'mode3' => 'Skincare Studio',
+      _ => 'Symptom Check',
+    };
+    final urgColor = urgencyColorFor(context, record.urgency);
+    final timeLabel = formatScanTimestamp(record.createdAtIso);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => HistoryDetailScreen(record: record),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    switch (record.mode) {
+                      'mode2' || 'fusion' => Icons.document_scanner_rounded,
+                      'mode3' => Icons.face_retouching_natural_rounded,
+                      _ => Icons.fact_check_rounded,
+                    },
+                    color: badgeColor,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: urgColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            TextSpan(
+                              text: modeLabel,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: badgeColor,
+                              ),
+                            ),
+                            if (timeLabel.isNotEmpty)
+                              TextSpan(
+                                text: ' • $timeLabel',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: pharma.textMuted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        record.title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (record.summary.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          record.summary,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: pharma.textMuted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: pharma.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
