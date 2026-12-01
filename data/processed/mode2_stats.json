@@ -1,0 +1,155 @@
+{
+  "total_candidates": 9867,
+  "dropped_invalid_or_tiny": 1,
+  "duplicates_removed": 1123,
+  "cross_label_conflicts_dropped": 0,
+  "final_total": 8743,
+  "split_totals": {
+    "train": 6517,
+    "test": 1122,
+    "val": 1104
+  },
+  "source_totals": {
+    "dermacon_in": 4356,
+    "mpox_v2_orig": 752,
+    "wounds_dataset": 380,
+    "additional_burn": 1063,
+    "msc_eczema": 2192
+  },
+  "class_split_counts": {
+    "fungal_ringworm": {
+      "total": 1520,
+      "train": 1129,
+      "val": 196,
+      "test": 195
+    },
+    "eczema_dermatitis": {
+      "total": 3122,
+      "train": 2314,
+      "val": 397,
+      "test": 411
+    },
+    "burns": {
+      "total": 1135,
+      "train": 851,
+      "val": 142,
+      "test": 142
+    },
+    "vitiligo": {
+      "total": 601,
+      "train": 436,
+      "val": 85,
+      "test": 80
+    },
+    "psoriasis_lichen": {
+      "total": 357,
+      "train": 290,
+      "val": 29,
+      "test": 38
+    },
+    "scabies_parasitic": {
+      "total": 259,
+      "train": 190,
+      "val": 34,
+      "test": 35
+    },
+    "acne_follicular": {
+      "total": 340,
+      "train": 252,
+      "val": 43,
+      "test": 45
+    },
+    "bacterial_skin_infection": {
+      "total": 107,
+      "train": 80,
+      "val": 14,
+      "test": 13
+    },
+    "urticaria_hives": {
+      "total": 160,
+      "train": 124,
+      "val": 18,
+      "test": 18
+    },
+    "herpes_shingles": {
+      "total": 40,
+      "train": 27,
+      "val": 7,
+      "test": 6
+    },
+    "chickenpox": {
+      "total": 92,
+      "train": 67,
+      "val": 13,
+      "test": 12
+    },
+    "hfmd": {
+      "total": 160,
+      "train": 120,
+      "val": 20,
+      "test": 20
+    },
+    "measles": {
+      "total": 61,
+      "train": 46,
+      "val": 7,
+      "test": 8
+    },
+    "monkeypox_cowpox": {
+      "total": 350,
+      "train": 262,
+      "val": 44,
+      "test": 44
+    },
+    "abrasion_bruise": {
+      "total": 197,
+      "train": 147,
+      "val": 25,
+      "test": 25
+    },
+    "cut_laceration_wound": {
+      "total": 129,
+      "train": 97,
+      "val": 16,
+      "test": 16
+    },
+    "healthy_skin": {
+      "total": 113,
+      "train": 85,
+      "val": 14,
+      "test": 14
+    }
+  },
+  "excluded_raw_counts_top30": {
+    "dermacon:Alopecia Areata": 83,
+    "dermacon:Melasma": 80,
+    "dermacon:Topical Steroid Damaged Face": 64,
+    "dermacon:Post-Inflammatory hyperpigmentation": 54,
+    "dermacon:Palmoplantar Keratoderma": 41,
+    "dermacon:Pemphigus vulgaris": 39,
+    "dermacon:No Definite Diagnosis": 37,
+    "wounds:Ingrown_nails": 31,
+    "dermacon:Wart": 27,
+    "dermacon:Pityriasis Alba": 27,
+    "dermacon:Androgenic Alopecia": 26,
+    "dermacon:Acrochordon": 21,
+    "dermacon:Keloid": 21,
+    "dermacon:Acne Scars": 20,
+    "dermacon:Nevocytic nevus": 17,
+    "dermacon:Dermatosis Papulosa Nigra": 17,
+    "dermacon:Traction alopecia": 17,
+    "dermacon:Molluscum Contagiosum": 14,
+    "dermacon:Scar Condition": 13,
+    "dermacon:Vasculitis": 12,
+    "dermacon:Hemangioma": 12,
+    "dermacon:Sebaceous Cyst": 12,
+    "dermacon:Discoid Lupus Erythematosus": 12,
+    "dermacon:Hypertrophic Scar / Keloid": 12,
+    "dermacon:Verruca Vulgaris": 12,
+    "dermacon:Epidermolysis Bullosa Simplex": 12,
+    "dermacon:Milia": 11,
+    "dermacon:Hansen's disease": 11,
+    "dermacon:Keratoderma": 10,
+    "dermacon:Epidermal nevus": 10
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "test_samples": 2260,
+  "optimal_thresholds": {
+    "acne_blemishes": 0.8,
+    "dark_spots_pigmentation": 0.45,
+    "redness_irritation": 0.2,
+    "oily_shine": 0.75,
+    "dry_flaky": 0.4,
+    "enlarged_pores": 0.5,
+    "dark_circles": 0.85,
+    "wrinkles_aging": 0.55,
+    "normal_clear": 0.55
+  },
+  "macro_roc_auc": 0.9724,
+  "macro_pr_auc": 0.9189,
+  "macro_f1_tuned": 0.8779,
+  "macro_f1_at_0.5": 0.8627,
+  "per_trait_tuned": {
+    "acne_blemishes": {
+      "threshold": 0.8,
+      "known_count": 2044,
+      "pos_count": 779,
+      "roc_auc": 0.9893,
+      "pr_auc": 0.98,
+      "precision": 0.9565,
+      "recall": 0.9602,
+      "f1": 0.9584
+    },
+    "dark_spots_pigmentation": {
+      "threshold": 0.45,
+      "known_count": 2018,
+      "pos_count": 293,
+      "roc_auc": 0.9873,
+      "pr_auc": 0.9655,
+      "precision": 0.9228,
+      "recall": 0.9386,
+      "f1": 0.9306
+    },
+    "redness_irritation": {
+      "threshold": 0.2,
+      "known_count": 1340,
+      "pos_count": 157,
+      "roc_auc": 0.9967,
+      "pr_auc": 0.9666,
+      "precision": 0.9146,
+      "recall": 0.9554,
+      "f1": 0.9346
+    },
+    "oily_shine": {
+      "threshold": 0.75,
+      "known_count": 1007,
+      "pos_count": 133,
+      "roc_auc": 0.9289,
+      "pr_auc": 0.8633,
+      "precision": 0.8387,
+      "recall": 0.782,
+      "f1": 0.8093
+    },
+    "dry_flaky": {
+      "threshold": 0.4,
+      "known_count": 1007,
+      "pos_count": 168,
+      "roc_auc": 0.9169,
+      "pr_auc": 0.8269,
+      "precision": 0.8365,
+      "recall": 0.7917,
+      "f1": 0.8135
+    },
+    "enlarged_pores": {
+      "threshold": 0.5,
+      "known_count": 1519,
+      "pos_count": 171,
+      "roc_auc": 0.9743,
+      "pr_auc": 0.9213,
+      "precision": 0.8603,
+      "recall": 0.9006,
+      "f1": 0.88
+    },
+    "dark_circles": {
+      "threshold": 0.85,
+      "known_count": 814,
+      "pos_count": 34,
+      "roc_auc": 0.9793,
+      "pr_auc": 0.8047,
+      "precision": 0.8462,
+      "recall": 0.6471,
+      "f1": 0.7333
+    },
+    "wrinkles_aging": {
+      "threshold": 0.55,
+      "known_count": 2007,
+      "pos_count": 340,
+      "roc_auc": 0.9917,
+      "pr_auc": 0.9801,
+      "precision": 0.9326,
+      "recall": 0.9353,
+      "f1": 0.9339
+    },
+    "normal_clear": {
+      "threshold": 0.55,
+      "known_count": 2260,
+      "pos_count": 277,
+      "roc_auc": 0.9874,
+      "pr_auc": 0.9613,
+      "precision": 0.8758,
+      "recall": 0.9422,
+      "f1": 0.9078
+    }
+  },
+  "fitzpatrick_breakdown": {
+    "FST 3": {
+      "count": 17,
+      "macro_roc_auc": 0.0,
+      "macro_f1": 0.3093
+    },
+    "FST 4": {
+      "count": 41,
+      "macro_roc_auc": 0.0,
+      "macro_f1": 0.3051
+    },
+    "FST 5": {
+      "count": 2,
+      "macro_roc_auc": 0.0,
+      "macro_f1": 0.1111
+    }
+  }
+}

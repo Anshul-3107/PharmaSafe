@@ -1,0 +1,176 @@
+{
+  "temperature": 0.9531,
+  "test_samples": 1122,
+  "accuracy": 0.7602,
+  "top3_accuracy": 0.9323,
+  "macro_f1": 0.6331,
+  "weighted_f1": 0.769,
+  "confidence_threshold_curve": {
+    "0.40": {
+      "coverage": 0.9465,
+      "selective_accuracy": 0.7881
+    },
+    "0.50": {
+      "coverage": 0.8832,
+      "selective_accuracy": 0.8093
+    },
+    "0.60": {
+      "coverage": 0.8244,
+      "selective_accuracy": 0.8368
+    },
+    "0.70": {
+      "coverage": 0.7371,
+      "selective_accuracy": 0.8875
+    },
+    "0.80": {
+      "coverage": 0.6729,
+      "selective_accuracy": 0.9139
+    }
+  },
+  "fitzpatrick_breakdown": {
+    "FST 3": {
+      "count": 146,
+      "accuracy": 0.6164,
+      "macro_f1": 0.3891
+    },
+    "FST 4": {
+      "count": 270,
+      "accuracy": 0.6444,
+      "macro_f1": 0.461
+    },
+    "FST 5": {
+      "count": 152,
+      "accuracy": 0.5987,
+      "macro_f1": 0.3066
+    },
+    "FST 6": {
+      "count": 14,
+      "accuracy": 0.5,
+      "macro_f1": 0.4583
+    }
+  },
+  "per_class_report": {
+    "fungal_ringworm": {
+      "precision": 0.7177033492822966,
+      "recall": 0.7692307692307693,
+      "f1-score": 0.7425742574257426,
+      "support": 195.0
+    },
+    "eczema_dermatitis": {
+      "precision": 0.9471947194719472,
+      "recall": 0.6982968369829684,
+      "f1-score": 0.803921568627451,
+      "support": 411.0
+    },
+    "burns": {
+      "precision": 0.9103448275862069,
+      "recall": 0.9295774647887324,
+      "f1-score": 0.9198606271777003,
+      "support": 142.0
+    },
+    "vitiligo": {
+      "precision": 0.8202247191011236,
+      "recall": 0.9125,
+      "f1-score": 0.863905325443787,
+      "support": 80.0
+    },
+    "psoriasis_lichen": {
+      "precision": 0.47619047619047616,
+      "recall": 0.7894736842105263,
+      "f1-score": 0.594059405940594,
+      "support": 38.0
+    },
+    "scabies_parasitic": {
+      "precision": 0.5434782608695652,
+      "recall": 0.7142857142857143,
+      "f1-score": 0.6172839506172839,
+      "support": 35.0
+    },
+    "acne_follicular": {
+      "precision": 0.5571428571428572,
+      "recall": 0.8666666666666667,
+      "f1-score": 0.6782608695652174,
+      "support": 45.0
+    },
+    "bacterial_skin_infection": {
+      "precision": 0.16,
+      "recall": 0.3076923076923077,
+      "f1-score": 0.21052631578947367,
+      "support": 13.0
+    },
+    "urticaria_hives": {
+      "precision": 0.2857142857142857,
+      "recall": 0.3333333333333333,
+      "f1-score": 0.3076923076923077,
+      "support": 18.0
+    },
+    "herpes_shingles": {
+      "precision": 0.16666666666666666,
+      "recall": 0.16666666666666666,
+      "f1-score": 0.16666666666666666,
+      "support": 6.0
+    },
+    "chickenpox": {
+      "precision": 0.42857142857142855,
+      "recall": 0.5,
+      "f1-score": 0.46153846153846156,
+      "support": 12.0
+    },
+    "hfmd": {
+      "precision": 0.76,
+      "recall": 0.95,
+      "f1-score": 0.8444444444444444,
+      "support": 20.0
+    },
+    "measles": {
+      "precision": 0.375,
+      "recall": 0.375,
+      "f1-score": 0.375,
+      "support": 8.0
+    },
+    "monkeypox_cowpox": {
+      "precision": 0.8461538461538461,
+      "recall": 0.75,
+      "f1-score": 0.7951807228915663,
+      "support": 44.0
+    },
+    "abrasion_bruise": {
+      "precision": 0.7,
+      "recall": 0.84,
+      "f1-score": 0.7636363636363637,
+      "support": 25.0
+    },
+    "cut_laceration_wound": {
+      "precision": 0.8235294117647058,
+      "recall": 0.875,
+      "f1-score": 0.8484848484848485,
+      "support": 16.0
+    },
+    "healthy_skin": {
+      "precision": 0.8333333333333334,
+      "recall": 0.7142857142857143,
+      "f1-score": 0.7692307692307693,
+      "support": 14.0
+    },
+    "accuracy": 0.7602495543672014,
+    "macro avg": {
+      "precision": 0.6088969518734553,
+      "recall": 0.6760005387143175,
+      "f1-score": 0.633074523833687,
+      "support": 1122.0
+    },
+    "weighted avg": {
+      "precision": 0.7998789237315831,
+      "recall": 0.7602495543672014,
+      "f1-score": 0.7689606222287186,
+      "support": 1122.0
+    }
+  },
+  "single_view_comparison": {
+    "temperature": 0.9557,
+    "accuracy": 0.7567,
+    "top3_accuracy": 0.9367,
+    "macro_f1": 0.6258,
+    "weighted_f1": 0.7651
+  }
+}

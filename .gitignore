@@ -1,0 +1,19 @@
+# Python / Django / ML
+__pycache__/
+*.py[cod]
+*.sqlite3
+.env
+.env.*
+!.env.example
+*.log
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Large datasets & trained binary weights
+datasets/
+artifacts/**/*.pt
+artifacts/**/*.joblib

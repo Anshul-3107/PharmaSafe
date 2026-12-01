@@ -1,0 +1,122 @@
+{
+  "total_candidates": 23561,
+  "dropped_invalid_or_tiny": 1,
+  "duplicates_merged": 5488,
+  "final_total": 18072,
+  "split_totals": {
+    "train": 13530,
+    "val": 2282,
+    "test": 2260
+  },
+  "source_totals": {
+    "roboflow_skin_problem_coco+skin_issues_v2": 1358,
+    "roboflow_skin_problem_coco": 2833,
+    "msc_skincare+roboflow_skin_problem_coco": 26,
+    "msc_skincare+roboflow_skin_problem_coco+skin_issues_v2": 91,
+    "msc_skincare+oily_dry_normal+roboflow_skin_problem_coco": 1,
+    "oily_dry_normal+roboflow_skin_problem_coco": 2,
+    "oily_dry_normal": 2520,
+    "msc_skincare+oily_dry_normal": 157,
+    "skin_issues_v2": 5397,
+    "msc_skincare+skin_issues_v2": 208,
+    "msc_skincare": 4975,
+    "dermacon_face": 504
+  },
+  "trait_stats": {
+    "acne_blemishes": {
+      "positive_total": 6219,
+      "positive_train": 4666,
+      "positive_val": 774,
+      "positive_test": 779,
+      "known_total": 16338
+    },
+    "dark_spots_pigmentation": {
+      "positive_total": 2333,
+      "positive_train": 1743,
+      "positive_val": 297,
+      "positive_test": 293,
+      "known_total": 16193
+    },
+    "redness_irritation": {
+      "positive_total": 1272,
+      "positive_train": 946,
+      "positive_val": 169,
+      "positive_test": 157,
+      "known_total": 10793
+    },
+    "oily_shine": {
+      "positive_total": 1061,
+      "positive_train": 795,
+      "positive_val": 133,
+      "positive_test": 133,
+      "known_total": 8017
+    },
+    "dry_flaky": {
+      "positive_total": 1346,
+      "positive_train": 1012,
+      "positive_val": 166,
+      "positive_test": 168,
+      "known_total": 8019
+    },
+    "enlarged_pores": {
+      "positive_total": 1372,
+      "positive_train": 1027,
+      "positive_val": 174,
+      "positive_test": 171,
+      "known_total": 12127
+    },
+    "dark_circles": {
+      "positive_total": 273,
+      "positive_train": 205,
+      "positive_val": 34,
+      "positive_test": 34,
+      "known_total": 6522
+    },
+    "wrinkles_aging": {
+      "positive_total": 2740,
+      "positive_train": 2060,
+      "positive_val": 340,
+      "positive_test": 340,
+      "known_total": 16073
+    },
+    "normal_clear": {
+      "positive_total": 2215,
+      "positive_train": 1661,
+      "positive_val": 277,
+      "positive_test": 277,
+      "known_total": 18072
+    }
+  },
+  "excluded_counts": {
+    "coco:unlabeled_or_artifact_only": 272,
+    "dermacon_face:Tinea Faciei": 128,
+    "dermacon_face:Vitiligo": 80,
+    "dermacon_face:Pityriasis Alba": 25,
+    "dermacon_face:Acne Scars": 20,
+    "dermacon_face:Polymorphous Light Eruption": 18,
+    "dermacon_face:Atopic Dermatitis": 16,
+    "dermacon_face:Dermatosis Papulosa Nigra": 15,
+    "dermacon_face:Actinic Dermatitis": 14,
+    "dermacon_face:Contact Dermatitis": 13,
+    "dermacon_face:Phytophotodermatitis": 12,
+    "dermacon_face:Chronic actinic dermatitis": 11,
+    "dermacon_face:Seborrheic Dermatitis": 10,
+    "dermacon_face:Impetigo": 9,
+    "dermacon_face:Basal Cell Carcinoma": 9,
+    "dermacon_face:Tinea Versicolor": 9,
+    "dermacon_face:Port wine stain": 8,
+    "dermacon_face:Scar Condition": 7,
+    "dermacon_face:Nevocytic nevus": 7,
+    "dermacon_face:Verruca Vulgaris": 7,
+    "dermacon_face:Acrochordon": 6,
+    "dermacon_face:Alopecia Areata": 5,
+    "dermacon_face:Pyoderma": 5,
+    "dermacon_face:Chickenpox exanthem": 5,
+    "dermacon_face:Trichoepithelioma": 5,
+    "dermacon_face:Cutaneous amyloidosis": 5,
+    "dermacon_face:No Definite Diagnosis": 5,
+    "dermacon_face:Psoriasis": 4,
+    "dermacon_face:Tinea Capitis": 4,
+    "dermacon_face:Seborrheic Keratosis": 4
+  }
+}

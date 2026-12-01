@@ -1,0 +1,148 @@
+{
+  "total_rows": 3425,
+  "split_totals": {
+    "train": 2246,
+    "val": 580,
+    "test": 599
+  },
+  "source_totals": {
+    "curated_triage": 440,
+    "curated_triage_textonly": 88,
+    "dermacon_metadata": 2897
+  },
+  "group_leakage_count": 0,
+  "class_split_counts": {
+    "fungal_ringworm": {
+      "total": 724,
+      "train": 366,
+      "val": 184,
+      "test": 174
+    },
+    "eczema_dermatitis": {
+      "total": 608,
+      "train": 366,
+      "val": 110,
+      "test": 132
+    },
+    "burns": {
+      "total": 41,
+      "train": 30,
+      "val": 5,
+      "test": 6
+    },
+    "vitiligo": {
+      "total": 518,
+      "train": 366,
+      "val": 81,
+      "test": 71
+    },
+    "psoriasis_lichen": {
+      "total": 317,
+      "train": 252,
+      "val": 29,
+      "test": 36
+    },
+    "scabies_parasitic": {
+      "total": 262,
+      "train": 190,
+      "val": 34,
+      "test": 38
+    },
+    "acne_follicular": {
+      "total": 287,
+      "train": 212,
+      "val": 35,
+      "test": 40
+    },
+    "bacterial_skin_infection": {
+      "total": 123,
+      "train": 88,
+      "val": 18,
+      "test": 17
+    },
+    "urticaria_hives": {
+      "total": 173,
+      "train": 130,
+      "val": 22,
+      "test": 21
+    },
+    "herpes_shingles": {
+      "total": 62,
+      "train": 42,
+      "val": 10,
+      "test": 10
+    },
+    "chickenpox": {
+      "total": 40,
+      "train": 25,
+      "val": 8,
+      "test": 7
+    },
+    "hfmd": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "measles": {
+      "total": 30,
+      "train": 19,
+      "val": 4,
+      "test": 7
+    },
+    "monkeypox_cowpox": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "abrasion_bruise": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "cut_laceration_wound": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "cosmetic_skincare_concern": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "allergic_anaphylaxis_alert": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "respiratory_viral_flu": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "gi_stomach_upset": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "headache_migraine": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "musculoskeletal_sprain": {
+      "total": 24,
+      "train": 16,
+      "val": 4,
+      "test": 4
+    }
+  }
+}

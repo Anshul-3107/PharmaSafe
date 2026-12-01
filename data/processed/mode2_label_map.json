@@ -1,0 +1,41 @@
+{
+  "num_classes": 17,
+  "id_to_label": {
+    "0": "fungal_ringworm",
+    "1": "eczema_dermatitis",
+    "2": "burns",
+    "3": "vitiligo",
+    "4": "psoriasis_lichen",
+    "5": "scabies_parasitic",
+    "6": "acne_follicular",
+    "7": "bacterial_skin_infection",
+    "8": "urticaria_hives",
+    "9": "herpes_shingles",
+    "10": "chickenpox",
+    "11": "hfmd",
+    "12": "measles",
+    "13": "monkeypox_cowpox",
+    "14": "abrasion_bruise",
+    "15": "cut_laceration_wound",
+    "16": "healthy_skin"
+  },
+  "label_to_id": {
+    "fungal_ringworm": 0,
+    "eczema_dermatitis": 1,
+    "burns": 2,
+    "vitiligo": 3,
+    "psoriasis_lichen": 4,
+    "scabies_parasitic": 5,
+    "acne_follicular": 6,
+    "bacterial_skin_infection": 7,
+    "urticaria_hives": 8,
+    "herpes_shingles": 9,
+    "chickenpox": 10,
+    "hfmd": 11,
+    "measles": 12,
+    "monkeypox_cowpox": 13,
+    "abrasion_bruise": 14,
+    "cut_laceration_wound": 15,
+    "healthy_skin": 16
+  }
+}

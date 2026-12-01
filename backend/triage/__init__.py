@@ -1,0 +1,1 @@
+"""PharmaSafe triage Django app."""

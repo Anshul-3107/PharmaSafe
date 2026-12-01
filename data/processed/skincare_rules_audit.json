@@ -1,0 +1,24 @@
+{
+  "total_rules": 1120,
+  "rows_with_clamped_concentrations": 534,
+  "clamped_by_ingredient": {
+    "Vitamin C": 144,
+    "Niacinamide": 122,
+    "Azelaic Acid": 122,
+    "Salicylic Acid": 119,
+    "Zinc PCA": 91,
+    "Glycolic Acid": 38,
+    "Lactic Acid": 31,
+    "Benzoyl Peroxide": 25,
+    "Retinol": 20,
+    "Hyaluronic Acid": 13,
+    "Aloe Vera": 9,
+    "Coenzyme Q10": 9,
+    "Green Tea Extract": 7,
+    "Peptides": 5,
+    "Alpha Arbutin": 4,
+    "Licorice Extract": 3
+  },
+  "rows_with_conflict_warnings": 588,
+  "rows_requiring_spf50": 927
+}

@@ -1,0 +1,36 @@
+{
+  "num_traits": 9,
+  "traits": [
+    "acne_blemishes",
+    "dark_spots_pigmentation",
+    "redness_irritation",
+    "oily_shine",
+    "dry_flaky",
+    "enlarged_pores",
+    "dark_circles",
+    "wrinkles_aging",
+    "normal_clear"
+  ],
+  "id_to_trait": {
+    "0": "acne_blemishes",
+    "1": "dark_spots_pigmentation",
+    "2": "redness_irritation",
+    "3": "oily_shine",
+    "4": "dry_flaky",
+    "5": "enlarged_pores",
+    "6": "dark_circles",
+    "7": "wrinkles_aging",
+    "8": "normal_clear"
+  },
+  "trait_to_id": {
+    "acne_blemishes": 0,
+    "dark_spots_pigmentation": 1,
+    "redness_irritation": 2,
+    "oily_shine": 3,
+    "dry_flaky": 4,
+    "enlarged_pores": 5,
+    "dark_circles": 6,
+    "wrinkles_aging": 7,
+    "normal_clear": 8
+  }
+}

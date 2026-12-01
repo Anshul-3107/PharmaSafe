@@ -1,0 +1,78 @@
+{
+  "dermacon_unpack": {
+    "extracted_new": 5450,
+    "already_present": 0,
+    "metadata_rows": 5450,
+    "missing_from_disk": 0,
+    "missing_examples": []
+  },
+  "image_checks": {
+    "dermacon_images": {
+      "total_images": 5450,
+      "corrupt_count": 0,
+      "tiny_under_64px": 0,
+      "corrupt_examples": [],
+      "tiny_examples": []
+    },
+    "wounds_dataset": {
+      "total_images": 431,
+      "corrupt_count": 0,
+      "tiny_under_64px": 0,
+      "corrupt_examples": [],
+      "tiny_examples": []
+    },
+    "mpox_original_fold1": {
+      "total_images": 755,
+      "corrupt_count": 0,
+      "tiny_under_64px": 0,
+      "corrupt_examples": [],
+      "tiny_examples": []
+    },
+    "additional_burn_dataset": {
+      "total_images": 1227,
+      "corrupt_count": 0,
+      "tiny_under_64px": 0,
+      "corrupt_examples": [],
+      "tiny_examples": []
+    },
+    "oily_dry_normal": {
+      "total_images": 3152,
+      "corrupt_count": 0,
+      "tiny_under_64px": 0,
+      "corrupt_examples": [],
+      "tiny_examples": []
+    },
+    "skin_problem_coco": {
+      "total_images": 4717,
+      "corrupt_count": 0,
+      "tiny_under_64px": 0,
+      "corrupt_examples": [],
+      "tiny_examples": []
+    },
+    "skin_issues_v2": {
+      "total_images": 9770,
+      "corrupt_count": 0,
+      "tiny_under_64px": 0,
+      "corrupt_examples": [],
+      "tiny_examples": []
+    },
+    "multi_class_skin": {
+      "total_images": 8823,
+      "corrupt_count": 0,
+      "tiny_under_64px": 2,
+      "corrupt_examples": [],
+      "tiny_examples": [
+        [
+          "D:\\PharmaSafe\\datasets\\multi_class_skin_condition_dataset.py\\SKIN_PROJECT_CLEANED2 copy\\train\\class0_normal\\432141.jpg",
+          80,
+          51
+        ],
+        [
+          "D:\\PharmaSafe\\datasets\\multi_class_skin_condition_dataset.py\\SKIN_PROJECT_CLEANED2 copy\\val\\class3_Eczema\\3Eczema3-022.jpeg",
+          94,
+          41
+        ]
+      ]
+    }
+  }
+}
