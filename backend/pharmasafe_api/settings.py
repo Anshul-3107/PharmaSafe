@@ -1,11 +1,4 @@
-"""
-Django settings for PharmaSafe REST API.
-
-Local development defaults (`PHARMASAFE_DEBUG=true`) keep Flutter emulator/device
-testing seamless. Setting `PHARMASAFE_DEBUG=false` automatically enforces strict
-production security (required secret key, restricted hosts/CORS, HTTPS/HSTS headers,
-and secure cookies).
-"""
+"""Shared settings. Direct ASGI/WSGI startup defaults to production."""
 
 from __future__ import annotations
 
@@ -28,27 +21,20 @@ def _env_bool(name: str, default: bool) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-DEBUG = _env_bool("PHARMASAFE_DEBUG", True)
+ENVIRONMENT = os.environ.get("PHARMASAFE_ENV", "production").strip().lower()
+if ENVIRONMENT not in {"development", "production"}:
+    raise ImproperlyConfigured("PHARMASAFE_ENV must be development or production.")
 
-_raw_secret = os.environ.get("PHARMASAFE_SECRET_KEY", "").strip()
-if not DEBUG:
-    if not _raw_secret or _raw_secret.startswith("django-insecure-") or len(_raw_secret) < 50:
-        raise ImproperlyConfigured(
-            "PHARMASAFE_SECRET_KEY must be set to a random >=50-char secret when PHARMASAFE_DEBUG=false."
-        )
-    SECRET_KEY = _raw_secret
+if ENVIRONMENT == "development":
+    from .development import ALLOWED_HOSTS, DEBUG, SECRET_KEY
 else:
-    SECRET_KEY = _raw_secret or "django-insecure-pharmasafe-dev-local-key-change-in-prod"
-
-_raw_hosts = [
-    h.strip()
-    for h in os.environ.get("PHARMASAFE_ALLOWED_HOSTS", "").split(",")
-    if h.strip()
-]
-if DEBUG:
-    ALLOWED_HOSTS = _raw_hosts or ["*"]
-else:
-    ALLOWED_HOSTS = _raw_hosts or ["localhost", "127.0.0.1"]
+    from .production import (
+        ALLOWED_HOSTS, CSRF_COOKIE_SECURE, DEBUG, SECRET_KEY,
+        SECURE_HSTS_INCLUDE_SUBDOMAINS, SECURE_HSTS_PRELOAD, SECURE_HSTS_SECONDS,
+        SECURE_SSL_REDIRECT, SESSION_COOKIE_SECURE,
+    )
+    if _env_bool("PHARMASAFE_BEHIND_PROXY", False):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Optional API key check (when set, all inference endpoints require X-API-Key header)
 PHARMASAFE_API_KEY = os.environ.get("PHARMASAFE_API_KEY", "").strip()
@@ -59,13 +45,14 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "triage",  # Register the loopback-only runserver before staticfiles.
     "django.contrib.staticfiles",
     "corsheaders",
     "rest_framework",
-    "triage",
 ]
 
 MIDDLEWARE = [
+    "triage.privacy.PrivateApiMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -123,34 +110,23 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 13 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 13 * 1024 * 1024
 PHARMASAFE_MAX_IMAGE_PIXELS = 25_000_000  # 25 MP cap to prevent decompression bombs
 
-# CORS: open only in DEBUG mode unless explicit origins are supplied
-_cors_origins = [
+# Native Android does not require browser CORS access.
+CORS_ALLOWED_ORIGINS = [
     x.strip()
     for x in os.environ.get("PHARMASAFE_CORS_ORIGINS", "").split(",")
     if x.strip()
 ]
-if _cors_origins:
-    CORS_ALLOWED_ORIGINS = _cors_origins
-    CORS_ALLOW_ALL_ORIGINS = False
-else:
-    CORS_ALLOW_ALL_ORIGINS = DEBUG
+CORS_ALLOW_ALL_ORIGINS = False
 
 # Browser & transport security headers
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 
-if not DEBUG:
-    SECURE_SSL_REDIRECT = _env_bool("PHARMASAFE_SSL_REDIRECT", True)
-    SECURE_HSTS_SECONDS = int(os.environ.get("PHARMASAFE_HSTS_SECONDS", "31536000"))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-    if _env_bool("PHARMASAFE_BEHIND_PROXY", False):
-        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-
 REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["triage.authentication.MobileAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated", "triage.permissions.OptionalAPIKeyPermission"],
+    "NUM_PROXIES": 0,
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
@@ -164,8 +140,46 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.ScopedRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "register": "5/hour",
         "anon": os.environ.get("PHARMASAFE_THROTTLE_ANON", "120/min"),
         "triage_text": os.environ.get("PHARMASAFE_THROTTLE_TEXT", "60/min"),
         "vision_inference": os.environ.get("PHARMASAFE_THROTTLE_VISION", "20/min"),
     },
+}
+
+
+# One running job per lane, plus a bounded number of pending jobs.
+def _bounded_int(name, default, minimum, maximum):
+    try:
+        value = int(os.environ.get("PHARMASAFE_" + name, default))
+    except ValueError:
+        raise ImproperlyConfigured(f"{name} must be an integer.") from None
+    if not minimum <= value <= maximum:
+        raise ImproperlyConfigured(f"{name} must be between {minimum} and {maximum}.")
+    return value
+
+
+VISION_QUEUE_SIZE = _bounded_int("VISION_QUEUE_SIZE", 2, 0, 8)
+TEXT_QUEUE_SIZE = _bounded_int("TEXT_QUEUE_SIZE", 4, 0, 16)
+INFERENCE_QUEUE_SECONDS = _bounded_int("INFERENCE_QUEUE_SECONDS", 5, 1, 10)
+VISION_TIMEOUT_SECONDS = _bounded_int("VISION_TIMEOUT_SECONDS", 38, INFERENCE_QUEUE_SECONDS, 40)
+TEXT_TIMEOUT_SECONDS = _bounded_int("TEXT_TIMEOUT_SECONDS", 15, INFERENCE_QUEUE_SECONDS, 18)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"private_request": {"()": "triage.privacy.RequestLogFilter"}},
+    "handlers": {
+        "alerts": {"class": "logging.StreamHandler", "formatter": "alerts"},
+        "private_console": {"class": "logging.StreamHandler", "filters": ["private_request"]}
+    },
+    "loggers": {
+        name: {"handlers": ["private_console"], "level": "INFO", "propagate": False}
+        for name in ("django.server", "django.request", "django.security")
+    },
+}
+LOGGING["formatters"] = {"alerts": {"format": "%(asctime)s %(levelname)s %(message)s"}}
+LOGGING["loggers"]["pharmasafe.alerts"] = {
+    "handlers": ["alerts"], "level": "WARNING", "propagate": False,
 }

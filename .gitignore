@@ -26,3 +26,11 @@ flutter_app/android/.gradle/
 flutter_app/android/app/debug/
 flutter_app/android/app/profile/
 flutter_app/android/app/release/
+
+*.jks
+*.keystore
+*.p12
+*.sqlite3-*
+PharmaSafe_Codex_Handoff_Report.pdf
+data/processed/mode2_v3_manifest.csv
+artifacts/mode2_v2_v3_paired.csv

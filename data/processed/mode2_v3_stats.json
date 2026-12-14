@@ -1,0 +1,109 @@
+{
+  "total": 13938,
+  "excluded": {
+    "arsenic_augmented_or_affected": 9633,
+    "poxnet_non_real_suffix": 739,
+    "lesion_numbered_variant": 10570,
+    "invalid_or_under_96px": 7,
+    "duplicates_or_export_variants": 8331,
+    "label_conflict": 86
+  },
+  "by_label": {
+    "fungal_ringworm": {
+      "train": 1128,
+      "test": 195,
+      "val": 196
+    },
+    "eczema_dermatitis": {
+      "train": 2305,
+      "val": 395,
+      "test": 410
+    },
+    "burns": {
+      "train": 845,
+      "test": 142,
+      "val": 141
+    },
+    "vitiligo": {
+      "train": 2192,
+      "test": 205,
+      "val": 210
+    },
+    "psoriasis_lichen": {
+      "train": 290,
+      "test": 38,
+      "val": 29
+    },
+    "scabies_parasitic": {
+      "train": 190,
+      "test": 35,
+      "val": 34
+    },
+    "acne_follicular": {
+      "train": 252,
+      "test": 45,
+      "val": 43
+    },
+    "bacterial_skin_infection": {
+      "train": 80,
+      "test": 13,
+      "val": 14
+    },
+    "urticaria_hives": {
+      "train": 124,
+      "test": 18,
+      "val": 18
+    },
+    "herpes_shingles": {
+      "train": 27,
+      "val": 7,
+      "test": 6
+    },
+    "chickenpox": {
+      "train": 436,
+      "val": 67,
+      "test": 70
+    },
+    "hfmd": {
+      "test": 18,
+      "train": 127,
+      "val": 15
+    },
+    "measles": {
+      "test": 20,
+      "train": 129,
+      "val": 20
+    },
+    "monkeypox_cowpox": {
+      "train": 663,
+      "test": 68,
+      "val": 76
+    },
+    "abrasion_bruise": {
+      "train": 146,
+      "test": 25,
+      "val": 25
+    },
+    "cut_laceration_wound": {
+      "train": 97,
+      "val": 16,
+      "test": 16
+    },
+    "healthy_skin": {
+      "train": 1935,
+      "val": 169,
+      "test": 173
+    }
+  },
+  "sources": {
+    "dermacon_in": 4355,
+    "mpox_v2_orig": 750,
+    "wounds_dataset": 379,
+    "additional_burn": 1056,
+    "msc_eczema": 2180,
+    "arsenic_bd": 536,
+    "poxnet": 1495,
+    "vitiligo_export": 3187
+  },
+  "merged_base_split_groups": 58
+}

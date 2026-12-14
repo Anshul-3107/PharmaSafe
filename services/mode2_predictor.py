@@ -23,7 +23,9 @@ import torch.nn.functional as F
 from PIL import Image, ImageOps
 from torchvision import transforms
 
-PROJECT_ROOT = Path(r"D:\PharmaSafe")
+from .integrity import verified_file
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -43,7 +45,7 @@ class Mode2Predictor:
         device: str | torch.device | None = None,
         enable_gradcam: bool = True,
     ) -> None:
-        with open(registry_path, encoding="utf-8") as f:
+        with verified_file(registry_path) as f:
             registry = json.load(f)
         cfg = registry["mode2"]
 
@@ -69,7 +71,7 @@ class Mode2Predictor:
         )
 
         label_map_path = self.project_root / cfg["label_map_path"]
-        with open(label_map_path, encoding="utf-8") as f:
+        with verified_file(label_map_path) as f:
             label_map = json.load(f)
         self.class_names = [label_map["id_to_label"][str(i)] for i in range(self.num_classes)]
 
@@ -84,7 +86,7 @@ class Mode2Predictor:
         self._gradcam: ConvNeXtGradCAM | None = None
 
         if enable_gradcam:
-            ckpt = torch.load(ckpt_path, map_location=self.device, weights_only=False)
+            ckpt = torch.load(verified_file(ckpt_path), map_location=self.device, weights_only=False)
             dropout = float(ckpt.get("dropout", 0.4))
             stoch_depth = float(ckpt.get("stochastic_depth_prob", 0.3))
             model = build_mode2_model(
@@ -98,7 +100,7 @@ class Mode2Predictor:
             self.model = model
             self._gradcam = ConvNeXtGradCAM(self.model)
         else:
-            self.model = torch.jit.load(str(ts_path), map_location=self.device)
+            self.model = torch.jit.load(verified_file(ts_path), map_location=self.device)
             self.model.eval()
 
     def predict(

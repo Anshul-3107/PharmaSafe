@@ -17,29 +17,22 @@ def parse_string_list(raw_data: Any, field_name: str, max_items: int = 30) -> li
     Accepts list[str] (JSON), repeated form fields (QueryDict.getlist),
     a JSON-encoded array string, or a comma-separated string.
     """
-    if hasattr(raw_data, "getlist"):
-        items = raw_data.getlist(field_name)
-        if len(items) > 1:
-            return [str(x).strip()[:64] for x in items if str(x).strip()][:max_items]
-        val = items[0] if items else None
-    else:
-        val = raw_data.get(field_name) if isinstance(raw_data, dict) else None
-
+    if not hasattr(raw_data, "get"):
+        raise serializers.ValidationError("Expected an object.")
+    items = raw_data.getlist(field_name) if hasattr(raw_data, "getlist") else []
+    val = items if len(items) > 1 else raw_data.get(field_name)
     if val is None or val == "":
         return []
-    if isinstance(val, list):
-        return [str(x).strip()[:64] for x in val if str(x).strip()][:max_items]
     if isinstance(val, str):
-        s = val.strip()
-        if s.startswith("["):
-            try:
-                parsed = json.loads(s)
-                if isinstance(parsed, list):
-                    return [str(x).strip()[:64] for x in parsed if str(x).strip()][:max_items]
-            except json.JSONDecodeError:
-                pass
-        return [x.strip()[:64] for x in s.split(",") if x.strip()][:max_items]
-    return [str(val).strip()[:64]]
+        try:
+            val = json.loads(val) if val.strip().startswith("[") else val.split(",")
+        except json.JSONDecodeError:
+            raise serializers.ValidationError({field_name: "Invalid list."})
+    if not isinstance(val, list) or len(val) > max_items or any(
+        not isinstance(item, str) or not item.strip() or len(item) > 64 for item in val
+    ):
+        raise serializers.ValidationError({field_name: "Invalid or oversized list."})
+    return [item.strip() for item in val]
 
 
 def parse_optional_bool(raw_val: Any) -> bool | None:
@@ -63,7 +56,7 @@ class Mode1TriageSerializer(serializers.Serializer):
         max_length=30,
         default=list,
     )
-    body_part = serializers.CharField(required=False, allow_blank=True, max_length=64, default="unspecified")
+    body_part = serializers.CharField(required=False, allow_blank=True, max_length=256, default="unspecified")
     duration_days = serializers.FloatField(required=False, allow_null=True, min_value=0.0, max_value=3650.0)
     reported_red_flags = serializers.ListField(
         child=serializers.CharField(max_length=64),
@@ -99,7 +92,7 @@ class Mode3AnalyzeSerializer(BaseImageUploadSerializer):
     age_group = serializers.CharField(required=False, allow_blank=True, max_length=32, default="")
     skin_type = serializers.CharField(required=False, allow_blank=True, max_length=32, default="")
     sensitive = serializers.BooleanField(required=False, allow_null=True, default=None)
-    concern = serializers.CharField(required=False, allow_blank=True, max_length=64, default="")
+    concern = serializers.CharField(required=False, allow_blank=True, max_length=256, default="")
     pregnant_or_nursing = serializers.BooleanField(required=False, default=False)
     return_gradcam = serializers.BooleanField(required=False, default=True)
     gradcam_trait = serializers.CharField(required=False, allow_blank=True, max_length=64, default="")
@@ -108,7 +101,7 @@ class Mode3AnalyzeSerializer(BaseImageUploadSerializer):
 
 class FusionAnalyzeSerializer(BaseImageUploadSerializer):
     symptom_text = serializers.CharField(required=False, allow_blank=True, max_length=2000, default="")
-    body_part = serializers.CharField(required=False, allow_blank=True, max_length=64, default="unspecified")
+    body_part = serializers.CharField(required=False, allow_blank=True, max_length=256, default="unspecified")
     duration_days = serializers.FloatField(required=False, allow_null=True, min_value=0.0, max_value=3650.0)
     pregnant_or_nursing = serializers.BooleanField(required=False, default=False)
     use_tta = serializers.BooleanField(required=False, allow_null=True, default=None)

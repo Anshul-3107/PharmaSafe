@@ -7,6 +7,11 @@ Run via:
 from __future__ import annotations
 
 import io
+import secrets
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.utils import timezone
+from .models import MobileSession
 import json
 from pathlib import Path
 
@@ -34,6 +39,9 @@ def _blank_image_upload() -> SimpleUploadedFile:
 
 @override_settings(ALLOWED_HOSTS=["*"])
 class PharmaSafeAPITests(APITestCase):
+    def setUp(self):
+        self.client.force_authenticate(user=get_user_model().objects.create_user("tester"))
+
     def test_health_and_catalog(self):
         res_h = self.client.get("/api/v1/health/")
         self.assertEqual(res_h.status_code, status.HTTP_200_OK)
@@ -113,6 +121,7 @@ class PharmaSafeAPITests(APITestCase):
                 "image": _upload_image_bytes(sample_path),
                 "age_group": "25-36",
                 "skin_type": "Oily",
+                "concern": "Sun Tan, Dullness",
                 "sensitive": "false",
                 "return_gradcam": "true",
             },
@@ -122,6 +131,10 @@ class PharmaSafeAPITests(APITestCase):
         body = res.json()
         self.assertEqual(body["status"], "ok")
         self.assertEqual(len(body["traits"]), 9)
+        self.assertEqual(
+            [rule["concern"] for rule in body["routine"]["matched_reference_rules"]],
+            ["Sun Tan", "Dullness"],
+        )
         self.assertIn("am_routine", body["routine"])
         self.assertIn("pm_routine", body["routine"])
         self.assertTrue(len(body["gradcam_overlay_png_base64"]) > 100)
@@ -150,6 +163,9 @@ class PharmaSafeAPITests(APITestCase):
 
 @override_settings(ALLOWED_HOSTS=["*"])
 class PharmaSafeSecurityTests(APITestCase):
+    def setUp(self):
+        self.client.force_authenticate(user=get_user_model().objects.create_user("tester"))
+
     def test_api_key_enforcement_when_configured(self):
         with override_settings(PHARMASAFE_API_KEY="test-secret-api-key-123"):
             res_no_key = self.client.get("/api/v1/mode1/catalog/")
@@ -195,3 +211,57 @@ class PharmaSafeSecurityTests(APITestCase):
             )
             self.assertEqual(res_skip.status_code, status.HTTP_200_OK)
             self.assertEqual(res_skip.json()["status"], "retake_required")
+
+
+class AccountTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.credentials = {"username": "tester", "password": secrets.token_urlsafe(24)}
+
+    def account(self, action):
+        return self.client.post(f"/api/v1/auth/{action}/", self.credentials, format="json")
+
+    def test_access(self):
+        for path in ("mode1/triage", "mode2/analyze", "mode3/analyze", "fusion/analyze"):
+            self.assertEqual(self.client.post(f"/api/v1/{path}/").status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/mode1/catalog/").status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/health/").status_code, 200)
+
+    def test_session_lifecycle(self):
+        catalog = "/api/v1/mode1/catalog/"
+        registered = self.account("register")
+        self.assertEqual(registered.status_code, 201)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + registered.json()["token"])
+        self.assertEqual(self.client.get(catalog).status_code, 200)
+        self.assertEqual(self.client.post("/api/v1/mode1/triage/", {"symptom_chips": ["itchy"]*31},
+                                          format="json").status_code, 400)
+        login = self.account("login").json()
+        self.assertEqual(login["account_id"], registered.json()["account_id"])
+        self.assertEqual(self.client.get(catalog).status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + login["token"])
+        self.assertEqual(self.client.post("/api/v1/auth/logout/").status_code, 204)
+        self.assertEqual(self.client.get(catalog).status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + self.account("login").json()["token"])
+        MobileSession.objects.update(expires_at=timezone.now())
+        self.assertEqual(self.client.get(catalog).status_code, 401)
+
+    def test_password_and_login_limit(self):
+        self.credentials["password"] = "1234"
+        self.assertEqual(self.account("register").status_code, 400)
+        for _ in range(10):
+            self.assertEqual(self.account("login").status_code, 400)
+        self.assertEqual(self.account("login").status_code, 429)
+
+    def test_independent_user_quotas(self):
+        from rest_framework.throttling import ScopedRateThrottle
+        from unittest.mock import patch
+
+        first = get_user_model().objects.create_user("first")
+        second = get_user_model().objects.create_user("second")
+        with patch.dict(ScopedRateThrottle.THROTTLE_RATES, {"vision_inference": "1/min"}):
+            self.client.force_authenticate(first)
+            self.assertEqual(self.client.post("/api/v1/mode2/analyze/").status_code, 400)
+            self.assertEqual(self.client.post("/api/v1/fusion/analyze/").status_code, 429)
+            self.client.force_authenticate(second)
+            self.assertEqual(self.client.post("/api/v1/mode2/analyze/").status_code, 400)

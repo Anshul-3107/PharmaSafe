@@ -1,0 +1,2 @@
+# Additional server dependency for the existing PharmaSafe Python environment
+waitress==3.0.2

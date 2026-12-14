@@ -1,0 +1,36 @@
+{
+	admin off
+	log {
+		exclude http.log.error
+	}
+	servers {
+		protocols h1 h2
+		max_header_size 16KB
+		timeouts {
+			read_header 5s
+			read_body 30s
+			write 90s
+			idle 60s
+		}
+	}
+}
+
+https://{$PHARMASAFE_DOMAIN} {
+	header -Server
+	handle /api/v1/* {
+		request_body {
+			max_size 13631488
+		}
+		reverse_proxy 127.0.0.1:8081 {
+			header_up X-Forwarded-Proto https
+			header_up -Forwarded
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 55s
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

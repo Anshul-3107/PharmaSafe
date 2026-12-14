@@ -1,0 +1,39 @@
+# PharmaSafe on a dedicated Windows host
+
+Run one Waitress process behind one same-host Caddy proxy. Use a dedicated host without untrusted local users. Waitress trusts one loopback hop for client IP and scheme. Do not put another proxy in front without reviewing that trust boundary and quota attribution. Keep USB development on a separate machine.
+
+## Provision
+
+1. Use separate non-administrator service identities and a persistent Caddy data directory protected by Windows ACLs. Keep code, verified model files, and executables read-only for the services. Protect SQLite, its journal directory, temporary files and backups with restricted permissions and volume encryption. Start with a fresh production copy without the developer database. Back up existing production data before migrations.
+2. Use the working PharmaSafe Python environment with its ML dependencies. From backend run `python -m pip install -r requirements-deploy.txt`. This adds Waitress only. Install a verified Caddy binary in an administrator-controlled directory. Tested with Caddy 2.11.9.
+3. Point a dedicated DNS hostname at this server. Ensure any published IPv6 record works. Set PHARMASAFE_DOMAIN for Caddy and PHARMASAFE_ALLOWED_HOSTS for Django to that exact hostname without scheme or path. Set PHARMASAFE_ENV=production and a persistent random PHARMASAFE_SECRET_KEY in the backend service environment using a secret manager. Generate once with `python -c "import secrets; print(secrets.token_urlsafe(64))"`. Keep PHARMASAFE_BEHIND_PROXY=false for serve.py. Leave CORS empty for the native app. Never bundle server secrets in Flutter.
+4. Keep inbound traffic denied by default on the host and perimeter. Allow public TCP 80 and 443 only for Caddy. Restrict remote administration to a private management network. Never forward 8000, 8081, database or management ports. Review existing broad allow rules. Preview the app-specific rule with `./firewall.ps1 -CaddyPath C:\Caddy\caddy.exe -WhatIf`. Apply from elevated PowerShell on the intended host by omitting -WhatIf. Roll back with `Remove-NetFirewallRule -Name PharmaSafe-Caddy-Web`. The script leaves other rules and default policy untouched.
+
+## Start and verify
+
+Run in backend with the above environment. Configure the service manager to start each process at boot, restart on failure with backoff, and use this working directory.
+
+```powershell
+python manage.py check --deploy --fail-level WARNING
+python manage.py migrate --noinput
+python serve.py
+```
+
+In the proxy service environment validate and start Caddy after the backend is ready.
+
+```powershell
+caddy validate --config Caddyfile
+caddy run --config Caddyfile
+```
+
+Caddy handles certificate issuance, renewal and HTTP redirects. Only send real requests over HTTPS. The proxy exposes only /api/v1/, limits bodies to 13 MiB and omits detailed request error logs for privacy. Restart after configuration changes because the admin API is disabled. Verify the public certificate with `curl.exe -i "https://$env:PHARMASAFE_DOMAIN/api/v1/health/"`. Expect 200 with HSTS and no-store. Confirm /admin/ returns 404 and /api/v1/mode1/catalog/ returns 401 when signed out. Confirm the backend listener is 127.0.0.1 only. Keep a single process because queues and quotas are process-local.
+
+## Android release
+
+Set PHARMASAFE_STORE_FILE to the absolute path of the private release keystore. Supply PHARMASAFE_STORE_PASSWORD, PHARMASAFE_KEY_ALIAS and PHARMASAFE_KEY_PASSWORD through the build environment. Keep the signing key backed up separately. From flutter_app build with the actual DNS hostname set in PHARMASAFE_DOMAIN.
+
+```powershell
+flutter build appbundle --release --dart-define=PHARMASAFE_API_URL=https://$env:PHARMASAFE_DOMAIN/api/v1
+```
+
+Debug builds retain local USB access. Release builds require HTTPS. Verify authentication and all scan flows against the intended host before distribution.

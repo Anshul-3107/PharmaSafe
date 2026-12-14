@@ -1,3 +1,5 @@
+import '../services/private_photo.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +31,22 @@ class _Mode2ScreenState extends State<Mode2Screen> {
 
   Mode2Response? _mode2Result;
   FusionResponse? _fusionResult;
+  int _scan = 0;
+
+  void _newScan() {
+    context.read<AppState>().clearPendingFusion();
+    setState(() {
+      _scan++;
+      _imageBytes = null;
+      _filename = 'skin_scan.jpg';
+      _quickChips.clear();
+      _quickRedFlags.clear();
+      _returnGradcam = true;
+      _mode2Result = null;
+      _fusionResult = null;
+      _error = null;
+    });
+  }
 
   Future<void> _pickImage(ImageSource source) async {
     try {
@@ -39,18 +57,20 @@ class _Mode2ScreenState extends State<Mode2Screen> {
         imageQuality: 92,
       );
       if (picked == null) return;
-      final bytes = await picked.readAsBytes();
+      final bytes = await privatePhoto(picked);
       if (!mounted) return;
       setState(() {
         _imageBytes = bytes;
-        _filename = picked.name;
+        _filename = 'scan.png';
         _mode2Result = null;
         _fusionResult = null;
         _error = null;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'Could not access photo: $e');
+      setState(
+        () => _error = 'Could not access photo. Please try another image.',
+      );
     }
   }
 
@@ -152,9 +172,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                   : 'Photo scan completed',
               createdAtIso: DateTime.now().toIso8601String(),
               details: {
-                'inputs': {
-                  'reported_red_flags': _quickRedFlags.toList(),
-                },
+                'inputs': {'reported_red_flags': _quickRedFlags.toList()},
                 if (m2Resp.rawJson != null)
                   'response': stripLargeImageFields(m2Resp.rawJson!),
               },
@@ -211,7 +229,8 @@ class _Mode2ScreenState extends State<Mode2Screen> {
     final cs = Theme.of(context).colorScheme;
     final catalog = state.catalog;
 
-    return Scaffold(
+    return SectionScaffold(
+      accent: pharma.mode2Primary,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
@@ -223,9 +242,17 @@ class _Mode2ScreenState extends State<Mode2Screen> {
               ? 'Combined Photo & Symptom Scan'
               : 'Medical Skin Scan',
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: _loading ? null : _newScan,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('New scan'),
+          ),
+        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+        key: ValueKey(_scan),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           // Attached Symptoms Banner from Mode 1
           if (pending != null && pending.hasAnySymptom) ...[
@@ -259,8 +286,8 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                         Text(
                           pending.symptomChips.isNotEmpty
                               ? pending.symptomChips
-                                  .map(prettifySnakeLabel)
-                                  .join(', ')
+                                    .map(prettifySnakeLabel)
+                                    .join(', ')
                               : pending.symptomText,
                           style: const TextStyle(fontSize: 13),
                         ),
@@ -286,59 +313,16 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (_imageBytes == null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            pharma.mode2Primary.withValues(alpha: 0.16),
-                            pharma.mode2Secondary.withValues(alpha: 0.08),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: pharma.mode2Primary.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.center_focus_strong_rounded,
-                            size: 46,
-                            color: pharma.mode2Primary,
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Capture a Clear Close-Up',
-                            style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '• Bright indirect daylight\n• Avoid harsh flash glare\n• Hold steady so skin fills the frame',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.45,
-                              color: pharma.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
+                    PhotoGuide(
+                      selfie: false,
+                      onTap: _loading ? null : _showSourceSheet,
                     ),
                   ] else ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(16),
                       child: AspectRatio(
                         aspectRatio: 1.15,
-                        child: Image.memory(
-                          _imageBytes!,
-                          fit: BoxFit.cover,
-                        ),
+                        child: Image.memory(_imageBytes!, fit: BoxFit.contain),
                       ),
                     ),
                   ],
@@ -346,7 +330,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.tonalIcon(
+                        child: FilledButton.icon(
                           onPressed: _loading
                               ? null
                               : () => _pickImage(ImageSource.camera),
@@ -370,7 +354,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
-                      'Generate AI Focus Heatmap (Grad-CAM)',
+                      'Show where the model focused',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -390,8 +374,10 @@ class _Mode2ScreenState extends State<Mode2Screen> {
             Card(
               child: ExpansionTile(
                 shape: const Border(),
-                leading: Icon(Icons.add_circle_outline_rounded,
-                    color: pharma.mode1Primary),
+                leading: Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: pharma.mode1Primary,
+                ),
                 title: Text(
                   _quickChips.isEmpty && _quickRedFlags.isEmpty
                       ? 'Add Symptoms or Red Flags (Optional)'
@@ -402,7 +388,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                   ),
                 ),
                 subtitle: Text(
-                  'Combines symptoms with photo for higher accuracy',
+                  'Include your symptoms with the photo',
                   style: TextStyle(fontSize: 12, color: pharma.textMuted),
                 ),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -427,8 +413,9 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                       return FilterChip(
                         label: Text(chip.label),
                         selected: sel,
-                        selectedColor:
-                            pharma.mode1Primary.withValues(alpha: 0.22),
+                        selectedColor: pharma.mode1Primary.withValues(
+                          alpha: 0.22,
+                        ),
                         onSelected: (v) {
                           setState(() {
                             if (v) {
@@ -487,7 +474,9 @@ class _Mode2ScreenState extends State<Mode2Screen> {
               decoration: BoxDecoration(
                 color: pharma.emergency.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: pharma.emergency.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: pharma.emergency.withValues(alpha: 0.4),
+                ),
               ),
               child: Text(
                 _error!,
@@ -501,17 +490,15 @@ class _Mode2ScreenState extends State<Mode2Screen> {
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: _loading ? null : _runScan,
-              style: FilledButton.styleFrom(
-                backgroundColor: pharma.mode2Primary,
-                foregroundColor: Colors.white,
-              ),
               icon: _loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: cs.brightness == Brightness.dark
+                            ? Colors.black
+                            : Colors.white,
                       ),
                     )
                   : const Icon(Icons.biotech_rounded),
@@ -519,9 +506,9 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                 _loading
                     ? 'Running AI Screening...'
                     : ((pending != null && pending.hasAnySymptom) ||
-                            _quickChips.isNotEmpty)
-                        ? 'Analyze Photo + Symptoms'
-                        : 'Analyze Skin Photo',
+                          _quickChips.isNotEmpty)
+                    ? 'Analyze Photo + Symptoms'
+                    : 'Analyze Skin Photo',
               ),
             ),
           ),
@@ -548,7 +535,8 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                 items: _mode2Result!.top3Differential,
                 accentColor: pharma.mode2Primary,
               ),
-              if (_imageBytes != null && _mode2Result!.gradcamBytes != null) ...[
+              if (_imageBytes != null &&
+                  _mode2Result!.gradcamBytes != null) ...[
                 const SizedBox(height: 12),
                 GradCamViewerCard(
                   originalBytes: _imageBytes!,

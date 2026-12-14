@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -18,15 +19,68 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class _Transport extends http.BaseClient {
+  _Transport(this.inner);
+  final http.Client inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    final url = request.url;
+    final local =
+        kDebugMode &&
+        url.scheme == 'http' &&
+        const ['127.0.0.1', 'localhost', '10.0.2.2', '::1'].contains(url.host);
+    if ((!local && url.scheme != 'https') ||
+        url.host.isEmpty ||
+        url.userInfo.isNotEmpty ||
+        url.hasQuery ||
+        url.hasFragment) {
+      throw const ApiException('A secure connection is required.');
+    }
+    request.followRedirects = false;
+    return inner.send(request);
+  }
+
+  @override
+  void close() => inner.close();
+}
+
 class PharmaSafeApiClient {
   PharmaSafeApiClient({
     required this.baseUrl,
     this.apiKey = '',
+    this.token,
+    this.onExpired,
     http.Client? httpClient,
-  }) : _client = httpClient ?? http.Client();
+  }) : _client = _Transport(httpClient ?? http.Client());
 
   final String baseUrl;
   final String apiKey;
+  final String? token;
+  final void Function()? onExpired;
+
+  Future<Map<String, dynamic>> account(
+    String action, {
+    String? username,
+    String? password,
+  }) async {
+    final url = _uri('/auth/$action/');
+    try {
+      final response = await _client
+          .post(
+            url,
+            headers: _headers(isJson: true),
+            body: jsonEncode({'username': ?username, 'password': ?password}),
+          )
+          .timeout(const Duration(seconds: 12));
+      return _decodeJson(response);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(_offlineMessage);
+    }
+  }
+
   final http.Client _client;
 
   static const _offlineMessage =
@@ -39,6 +93,7 @@ class PharmaSafeApiClient {
   Map<String, String> _headers({bool isJson = false}) {
     final map = <String, String>{
       'Accept': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
     };
     if (isJson) {
       map['Content-Type'] = 'application/json';
@@ -101,7 +156,7 @@ class PharmaSafeApiClient {
       throw const ApiException(_offlineMessage);
     } catch (e) {
       if (e is ApiException) rethrow;
-      throw ApiException('Could not complete symptom check: $e');
+      throw ApiException('Could not complete symptom check. Please try again.');
     }
   }
 
@@ -122,10 +177,10 @@ class PharmaSafeApiClient {
         req.fields['use_tta'] = useTta ? 'true' : 'false';
       }
 
-      final streamed = await _client
+      final resp = await _client
           .send(req)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 45));
-      final resp = await http.Response.fromStream(streamed);
       final body = _decodeJson(resp);
       return Mode2Response.fromJson(body);
     } on TimeoutException {
@@ -136,7 +191,7 @@ class PharmaSafeApiClient {
       throw const ApiException(_offlineMessage);
     } catch (e) {
       if (e is ApiException) rethrow;
-      throw ApiException('Could not analyze photo: $e');
+      throw ApiException('Could not analyze photo. Please try again.');
     }
   }
 
@@ -165,10 +220,10 @@ class PharmaSafeApiClient {
       req.fields['pregnant_or_nursing'] = pregnantOrNursing ? 'true' : 'false';
       req.fields['return_gradcam'] = returnGradcam ? 'true' : 'false';
 
-      final streamed = await _client
+      final resp = await _client
           .send(req)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 45));
-      final resp = await http.Response.fromStream(streamed);
       final body = _decodeJson(resp);
       return FusionResponse.fromJson(body);
     } on TimeoutException {
@@ -179,7 +234,9 @@ class PharmaSafeApiClient {
       throw const ApiException(_offlineMessage);
     } catch (e) {
       if (e is ApiException) rethrow;
-      throw ApiException('Could not complete combined analysis: $e');
+      throw ApiException(
+        'Could not complete combined analysis. Please try again.',
+      );
     }
   }
 
@@ -216,21 +273,19 @@ class PharmaSafeApiClient {
         req.fields['gradcam_trait'] = gradcamTrait;
       }
 
-      final streamed = await _client
+      final resp = await _client
           .send(req)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 45));
-      final resp = await http.Response.fromStream(streamed);
       final body = _decodeJson(resp);
       return Mode3Response.fromJson(body);
     } on TimeoutException {
-      throw const ApiException(
-        'Face analysis timed out. Please try again.',
-      );
+      throw const ApiException('Face analysis timed out. Please try again.');
     } on SocketException {
       throw const ApiException(_offlineMessage);
     } catch (e) {
       if (e is ApiException) rethrow;
-      throw ApiException('Could not build skincare routine: $e');
+      throw ApiException('Could not build skincare routine. Please try again.');
     }
   }
 
@@ -272,25 +327,40 @@ class PharmaSafeApiClient {
       return decoded;
     }
 
-    if (resp.statusCode == 401 || resp.statusCode == 403) {
+    if (resp.statusCode == 401) {
+      onExpired?.call();
+      throw const ApiException('Please sign in again.', statusCode: 401);
+    }
+    if (resp.statusCode == 403) {
       throw const ApiException(
         'Service authorization failed. Please try again later.',
         statusCode: 403,
       );
     }
+    if (resp.statusCode == 503 || resp.statusCode == 504) {
+      final fallback = resp.statusCode == 504
+          ? 'Analysis timed out. Please try again later.'
+          : 'Analysis is temporarily unavailable. Please try again later.';
+      throw ApiException(
+        decoded['message'] is String ? decoded['message'] as String : fallback,
+        statusCode: resp.statusCode,
+      );
+    }
     if (resp.statusCode == 429) {
       throw const ApiException(
-        'Too many requests in a short time. Please wait a minute and retry.',
+        'Too many requests. Please try again later.',
         statusCode: 429,
       );
     }
     if (resp.statusCode == 400) {
-      final msg = _extractErrorMessage(decoded) ??
+      final msg =
+          _extractErrorMessage(decoded) ??
           'Please check your inputs or choose a valid JPEG/PNG image.';
       throw ApiException(msg, statusCode: 400);
     }
 
-    final detail = _extractErrorMessage(decoded) ??
+    final detail =
+        _extractErrorMessage(decoded) ??
         'PharmaSafe service is temporarily unavailable (${resp.statusCode}).';
     throw ApiException(detail, statusCode: resp.statusCode);
   }

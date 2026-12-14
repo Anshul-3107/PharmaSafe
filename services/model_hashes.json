@@ -1,0 +1,15 @@
+{
+  "artifacts/mode1_symptom_triage/best_mode1_triage.joblib": "b090d35dd10cc133ac62f2f3ee556caec11d22d1f55b63424bd924e5b7608a2d",
+  "artifacts/mode2_convnext_tiny_v2/best_mode2_convnext_tiny.pt": "de228fc262d90b13691bd202b2a23027ae17a1aab209e08cbbc03aabde82698d",
+  "artifacts/mode2_convnext_tiny_v2/best_mode2_convnext_tiny.torchscript.pt": "740cccd284a22ad0aab479bd9afa3562e7b37dbb9aaf5a6e0d8c6a4ce87aa2fa",
+  "artifacts/mode2_convnext_tiny_v3/best_mode2_convnext_tiny.pt": "4fda6e1d94252222ceeead885145e67f704c28c42bbb0638b5dcd8f59d57b518",
+  "artifacts/mode2_convnext_tiny_v3/best_mode2_convnext_tiny.torchscript.pt": "ae02bf473331ba7ba5f75e9df959ab447e802c75421702a6a02ce1befda0581c",
+  "artifacts/mode3_efficientnet_v2_s/best_mode3_efficientnet_v2_s.pt": "0fc1904d819bd85e7c5d3cac59630903d00ef6d3588dd420af5bdf41c6f80df0",
+  "artifacts/mode3_efficientnet_v2_s/best_mode3_efficientnet_v2_s.torchscript.pt": "ccf2a4a12262187822882a64940892d2934572680b45af0a8f9703d6266e5768",
+  "artifacts/production_models.json": "b20961c6af3ade37ca12f98e39caac3bb8f761d7c281e8673f19a742b3c1273d",
+  "artifacts/production_models_v2_backup.json": "63de2b3f5f1530c458880963fe51f29a583c3a28a92981f8f61ffe6479fcb8cb",
+  "data/processed/mode1_label_map.json": "1cd8ae305c1a39f264fa0e3429e41a5e74d16ce9470fa9d5a16983fb069d78b8",
+  "data/processed/mode2_label_map.json": "93466e7f4113acb3300d20b324ea016e2629f124f83b196b35bc652d5a91f36d",
+  "data/processed/mode3_label_map.json": "12f794c8f6c3684cf544666e27ff381d5141f27525890c898e375fb0ae572af6",
+  "data/processed/skincare_rules_clean.json": "dbd62e4cdd4e34f427604eafdac60e353d8f224aeefb75ca137e87e0e86696f8"
+}

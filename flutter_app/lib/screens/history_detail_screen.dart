@@ -49,7 +49,8 @@ class HistoryDetailScreen extends StatelessWidget {
         ? Map<String, dynamic>.from(rawResponseObj)
         : null;
 
-    return Scaffold(
+    return SectionScaffold(
+      accent: badgeColor,
       appBar: AppBar(
         title: Text(modeTitle),
         actions: [
@@ -263,10 +264,7 @@ class HistoryDetailScreen extends StatelessWidget {
 }
 
 class _RecordedInputsCard extends StatelessWidget {
-  const _RecordedInputsCard({
-    required this.inputs,
-    required this.accentColor,
-  });
+  const _RecordedInputsCard({required this.inputs, required this.accentColor});
 
   final Map<String, dynamic> inputs;
   final Color accentColor;
@@ -292,7 +290,8 @@ class _RecordedInputsCard extends StatelessWidget {
     final concern = inputs['concern']?.toString() ?? '';
     final sensitive = inputs['sensitive'] as bool?;
 
-    final hasAnyField = symptomChips.isNotEmpty ||
+    final hasAnyField =
+        symptomChips.isNotEmpty ||
         redFlags.isNotEmpty ||
         symptomText.isNotEmpty ||
         (bodyPart.isNotEmpty && bodyPart != 'unspecified') ||
@@ -313,8 +312,11 @@ class _RecordedInputsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.playlist_add_check_rounded,
-                    color: accentColor, size: 20),
+                Icon(
+                  Icons.playlist_add_check_rounded,
+                  color: accentColor,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 const Text(
                   'What You Entered',
@@ -348,7 +350,7 @@ class _RecordedInputsCard extends StatelessWidget {
             if (bodyPart.isNotEmpty && bodyPart != 'unspecified')
               _InputInfoRow(
                 label: 'Affected Area',
-                value: prettifySnakeLabel(bodyPart),
+                value: bodyPart.split(', ').map(prettifySnakeLabel).join(', '),
               ),
             if (durationDays != null)
               _InputInfoRow(
@@ -360,9 +362,12 @@ class _RecordedInputsCard extends StatelessWidget {
             if (ageGroup.isNotEmpty)
               _InputInfoRow(label: 'Age Group', value: ageGroup),
             if (concern.isNotEmpty)
-              _InputInfoRow(label: 'Primary Goal', value: concern),
+              _InputInfoRow(label: 'Skincare goals', value: concern),
             if (sensitive == true)
-              const _InputInfoRow(label: 'Sensitivity', value: 'Sensitive skin'),
+              const _InputInfoRow(
+                label: 'Sensitivity',
+                value: 'Sensitive skin',
+              ),
             if (pregnant)
               const _InputInfoRow(
                 label: 'Safety Filter',
@@ -385,8 +390,9 @@ class _RecordedInputsCard extends StatelessWidget {
                 children: redFlags
                     .map(
                       (f) => Chip(
-                        backgroundColor:
-                            pharma.emergency.withValues(alpha: 0.14),
+                        backgroundColor: pharma.emergency.withValues(
+                          alpha: 0.14,
+                        ),
                         label: Text(
                           prettifySnakeLabel(f),
                           style: TextStyle(color: pharma.emergency),
@@ -437,7 +443,10 @@ class _InputInfoRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -463,8 +472,11 @@ class _ImageQualitySummaryCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.photo_size_select_actual_rounded,
-                    color: pharma.mode2Primary, size: 20),
+                Icon(
+                  Icons.photo_size_select_actual_rounded,
+                  color: pharma.mode2Primary,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 const Text(
                   'Photo Quality Check',
@@ -563,8 +575,11 @@ class _LegacySummaryFallbackCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(urgencyIconFor(record.urgency),
-                        color: urgColor, size: 22),
+                    Icon(
+                      urgencyIconFor(record.urgency),
+                      color: urgColor,
+                      size: 22,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -588,10 +603,7 @@ class _LegacySummaryFallbackCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   'Full care guidance is saved automatically for new scans.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: pharma.textMuted,
-                  ),
+                  style: TextStyle(fontSize: 12.5, color: pharma.textMuted),
                 ),
               ],
             ),

@@ -7,8 +7,15 @@ import '../theme/app_theme.dart';
 import '../widgets/pharma_widgets.dart';
 import 'history_detail_screen.dart';
 
-class HistoryScreen extends StatelessWidget {
+class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
+
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  String _filter = 'All';
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +23,16 @@ class HistoryScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final pharma = context.pharma;
 
-    return Scaffold(
+    final records = state.history.where(
+      (record) => switch (_filter) {
+        'Symptoms' => record.mode == 'mode1',
+        'Skin scans' => record.mode == 'mode2' || record.mode == 'fusion',
+        'Skincare' => record.mode == 'mode3',
+        _ => true,
+      },
+    );
+    return SectionScaffold(
+      accent: pharma.mode2Primary,
       appBar: AppBar(
         title: const Text('Scan History'),
         actions: [
@@ -40,10 +56,36 @@ class HistoryScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              'Stored privately on this device. Tap any entry to view full details.',
+              'Saved on this device. Tap a check to see the details.',
               style: TextStyle(fontSize: 13, color: pharma.textMuted),
             ),
           ),
+          if (state.history.isNotEmpty) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final label in [
+                  'All',
+                  'Skin scans',
+                  'Symptoms',
+                  'Skincare',
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selectedColor: switch (label) {
+                      'Symptoms' => pharma.mode1Primary,
+                      'Skincare' => pharma.mode3Primary,
+                      _ => pharma.mode2Primary,
+                    }.withValues(alpha: .24),
+                    selected: _filter == label,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _filter = label),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           if (state.history.isEmpty)
             Card(
               child: Padding(
@@ -76,8 +118,13 @@ class HistoryScreen extends StatelessWidget {
                 ),
               ),
             )
+          else if (records.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: Text('No checks in this category yet.')),
+            )
           else
-            ...state.history.map((item) => _HistoryListCard(record: item)),
+            ...records.map((item) => _HistoryListCard(record: item)),
         ],
       ),
     );
@@ -109,6 +156,10 @@ class _HistoryListCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Card(
+        color: Color.alphaBlend(
+          badgeColor.withValues(alpha: .055),
+          pharma.surfaceElevated,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
@@ -204,10 +255,7 @@ class _HistoryListCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: pharma.textMuted,
-                ),
+                Icon(Icons.chevron_right_rounded, color: pharma.textMuted),
               ],
             ),
           ),

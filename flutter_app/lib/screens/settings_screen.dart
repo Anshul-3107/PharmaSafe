@@ -3,10 +3,19 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/pharma_widgets.dart';
 import 'history_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  void _storageError(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Could not update private storage. Please retry.'),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +24,8 @@ class SettingsScreen extends StatelessWidget {
     final pharma = context.pharma;
     final historyCount = state.history.length;
 
-    return Scaffold(
+    return SectionScaffold(
+      accent: pharma.mode2Primary,
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -33,9 +43,9 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.brightness_auto_rounded,
                     selected: state.themeMode == ThemeMode.system,
                     swatchColors: const [
-                      Color(0xFFFAF7F2),
-                      Color(0xFF0B0A09),
-                      Color(0xFF2B7A65),
+                      Color(0xFFF5F8F7),
+                      Color(0xFF101010),
+                      Color(0xFF86DCCA),
                     ],
                     onTap: () => state.setThemeMode(ThemeMode.system),
                   ),
@@ -45,9 +55,9 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.light_mode_rounded,
                     selected: state.themeMode == ThemeMode.light,
                     swatchColors: const [
-                      Color(0xFFFAF7F2),
+                      Color(0xFFF5F8F7),
                       Color(0xFFFFFFFF),
-                      Color(0xFFB85A28),
+                      Color(0xFF385D87),
                     ],
                     onTap: () => state.setThemeMode(ThemeMode.light),
                   ),
@@ -57,9 +67,9 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.dark_mode_rounded,
                     selected: state.themeMode == ThemeMode.dark,
                     swatchColors: const [
-                      Color(0xFF0B0A09),
-                      Color(0xFF1B1918),
-                      Color(0xFF9B4A68),
+                      Color(0xFF101010),
+                      Color(0xFF1C1C1C),
+                      Color(0xFFEAB0CC),
                     ],
                     onTap: () => state.setThemeMode(ThemeMode.dark),
                   ),
@@ -121,12 +131,90 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: pharma.textMuted,
-                    ),
+                    Icon(Icons.chevron_right_rounded, color: pharma.textMuted),
                   ],
                 ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const _SectionTitle(icon: Icons.lock_outline, title: 'Privacy'),
+          const SizedBox(height: 10),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  title: const Text('Save scan history'),
+                  subtitle: const Text(
+                    'Keep up to 30 checks for this account on this device. Turning this off keeps older checks.',
+                  ),
+                  value: state.saveHistory,
+                  onChanged: (enabled) async {
+                    try {
+                      await state.setSaveHistory(enabled);
+                    } catch (_) {
+                      if (context.mounted) _storageError(context);
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                const ListTile(
+                  title: Text('Photos and results'),
+                  subtitle: Text(
+                    'Photos go to the server for analysis. History and saved routines are encrypted on this device and exclude photos. You can still save a routine manually.',
+                  ),
+                ),
+                ListTile(
+                  leading: Icon(Icons.delete_outline, color: cs.error),
+                  title: Text(
+                    'Clear saved data',
+                    style: TextStyle(color: cs.error),
+                  ),
+                  onTap: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                        title: const Text('Clear saved data?'),
+                        content: const Text(
+                          'This deletes your scan history and saved routine on this device. Your account and gallery photos are kept.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialog, false),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialog, true),
+                            child: const Text('Delete'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    try {
+                      await state.clearHistory();
+                      await state.clearSavedRoutine();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Saved data cleared.')),
+                        );
+                      }
+                    } catch (_) {
+                      if (context.mounted) _storageError(context);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.account_circle_outlined, color: cs.primary),
+              title: Text(state.username, overflow: TextOverflow.ellipsis),
+              trailing: TextButton(
+                onPressed: state.logout,
+                child: const Text('Sign out'),
               ),
             ),
           ),
@@ -177,6 +265,17 @@ class _ThemeOptionTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final pharma = context.pharma;
 
+    final accent = switch (icon) {
+      Icons.light_mode_rounded =>
+        cs.brightness == Brightness.dark
+            ? const Color(0xFFFFCC78)
+            : const Color(0xFFA45B08),
+      Icons.dark_mode_rounded =>
+        cs.brightness == Brightness.dark
+            ? const Color(0xFFC8B7FF)
+            : const Color(0xFF654DA1),
+      _ => cs.primary,
+    };
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
@@ -188,15 +287,10 @@ class _ThemeOptionTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: selected
-                    ? cs.primary.withValues(alpha: 0.16)
-                    : cs.surfaceContainerHigh,
+                color: accent.withValues(alpha: selected ? .22 : .11),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
-                icon,
-                color: selected ? cs.primary : pharma.textMuted,
-              ),
+              child: Icon(icon, color: accent),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -230,7 +324,7 @@ class _ThemeOptionTile extends StatelessWidget {
               selected
                   ? Icons.radio_button_checked_rounded
                   : Icons.radio_button_off_rounded,
-              color: selected ? cs.primary : pharma.textMuted,
+              color: accent,
             ),
           ],
         ),

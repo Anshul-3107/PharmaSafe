@@ -1,0 +1,32 @@
+name: PharmaSafe availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions: {}
+jobs:
+  health:
+    if: vars.PHARMASAFE_DOMAIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check public TLS, response headers and API status
+        env:
+          DOMAIN: ${{ vars.PHARMASAFE_DOMAIN }}
+        run: |
+          python - <<'PY'
+          import http.client, json, os, re
+          domain = os.environ["DOMAIN"]
+          if not re.fullmatch(r"[A-Za-z0-9.-]+", domain):
+              raise SystemExit("Invalid API hostname")
+          connection = http.client.HTTPSConnection(domain, timeout=12)
+          connection.request("GET", "/api/v1/health/")
+          response = connection.getresponse()
+          if response.status != 200 or not response.getheader("Strict-Transport-Security"):
+              raise SystemExit("API unavailable or missing HSTS")
+          if "no-store" not in response.getheader("Cache-Control", ""):
+              raise SystemExit("Missing cache protection")
+          body = json.loads(response.read(16384))
+          if body.get("status") != "ok" or body.get("service") != "pharmasafe-api":
+              raise SystemExit("Unexpected health response")
+          PY

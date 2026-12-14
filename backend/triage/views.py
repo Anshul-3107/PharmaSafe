@@ -17,6 +17,8 @@ from rest_framework.views import APIView
 
 from services import Mode1TriageEngine
 
+from services.integrity import IntegrityError
+from .inference import InferenceView, text, unavailable
 from .model_registry import (
     get_production_manifest,
     loaded_status,
@@ -25,7 +27,6 @@ from .model_registry import (
     run_mode2_analysis,
     run_mode3_analysis,
 )
-from .permissions import OptionalAPIKeyPermission
 from .serializers import (
     FusionAnalyzeSerializer,
     Mode1TriageSerializer,
@@ -64,8 +65,14 @@ def _effective_skip_quality_gate(requested: bool) -> bool:
 
 
 class HealthView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
     def get(self, request):
-        manifest = get_production_manifest()
+        try:
+            manifest = get_production_manifest()
+        except IntegrityError:
+            return unavailable("Model registry unavailable.", 60)
         payload = {
             "status": "ok",
             "service": "pharmasafe-api",
@@ -81,7 +88,6 @@ class HealthView(APIView):
 
 
 class Mode1CatalogView(APIView):
-    permission_classes = [OptionalAPIKeyPermission]
 
     def get(self, request):
         catalog = Mode1TriageEngine.get_chip_catalog()
@@ -104,17 +110,17 @@ class Mode1CatalogView(APIView):
         return Response(catalog)
 
 
-class Mode1TriageView(APIView):
-    permission_classes = [OptionalAPIKeyPermission]
+class Mode1TriageView(InferenceView):
+    lane = text
     throttle_scope = "triage_text"
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
-    def post(self, request):
-        data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
-        if not isinstance(data.get("symptom_chips"), list):
-            data["symptom_chips"] = parse_string_list(request.data, "symptom_chips", max_items=30)
-        if not isinstance(data.get("reported_red_flags"), list):
-            data["reported_red_flags"] = parse_string_list(request.data, "reported_red_flags", max_items=20)
+    @staticmethod
+    def analyze(payload):
+        chips = parse_string_list(payload, "symptom_chips", max_items=30)
+        flags = parse_string_list(payload, "reported_red_flags", max_items=20)
+        data = payload.dict() if hasattr(payload, "dict") else dict(payload)
+        data.update(symptom_chips=chips, reported_red_flags=flags)
 
         serializer = Mode1TriageSerializer(data=data)
         if not serializer.is_valid():
@@ -137,13 +143,13 @@ class Mode1TriageView(APIView):
         return Response(result, status=http_code)
 
 
-class Mode2AnalyzeView(APIView):
-    permission_classes = [OptionalAPIKeyPermission]
+class Mode2AnalyzeView(InferenceView):
     throttle_scope = "vision_inference"
     parser_classes = [MultiPartParser, FormParser]
 
-    def post(self, request):
-        serializer = Mode2AnalyzeSerializer(data=request.data)
+    @staticmethod
+    def analyze(payload):
+        serializer = Mode2AnalyzeSerializer(data=payload)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -156,7 +162,7 @@ class Mode2AnalyzeView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        red_flags = parse_string_list(request.data, "reported_red_flags", max_items=20)
+        red_flags = parse_string_list(payload, "reported_red_flags", max_items=20)
         result = run_mode2_analysis(
             pil_img,
             use_tta=vd.get("use_tta"),
@@ -167,13 +173,13 @@ class Mode2AnalyzeView(APIView):
         return Response(result, status=status.HTTP_200_OK)
 
 
-class Mode3AnalyzeView(APIView):
-    permission_classes = [OptionalAPIKeyPermission]
+class Mode3AnalyzeView(InferenceView):
     throttle_scope = "vision_inference"
     parser_classes = [MultiPartParser, FormParser]
 
-    def post(self, request):
-        serializer = Mode3AnalyzeSerializer(data=request.data)
+    @staticmethod
+    def analyze(payload):
+        serializer = Mode3AnalyzeSerializer(data=payload)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -187,8 +193,8 @@ class Mode3AnalyzeView(APIView):
             )
 
         sensitive_val = vd.get("sensitive")
-        if sensitive_val is None and "sensitive" in request.data:
-            sensitive_val = parse_optional_bool(request.data.get("sensitive"))
+        if sensitive_val is None and "sensitive" in payload:
+            sensitive_val = parse_optional_bool(payload.get("sensitive"))
 
         quiz = {
             "age_group": vd.get("age_group") or None,
@@ -207,13 +213,13 @@ class Mode3AnalyzeView(APIView):
         return Response(result, status=status.HTTP_200_OK)
 
 
-class FusionAnalyzeView(APIView):
-    permission_classes = [OptionalAPIKeyPermission]
+class FusionAnalyzeView(InferenceView):
     throttle_scope = "vision_inference"
     parser_classes = [MultiPartParser, FormParser]
 
-    def post(self, request):
-        serializer = FusionAnalyzeSerializer(data=request.data)
+    @staticmethod
+    def analyze(payload):
+        serializer = FusionAnalyzeSerializer(data=payload)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -226,8 +232,8 @@ class FusionAnalyzeView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        chips = parse_string_list(request.data, "symptom_chips", max_items=30)
-        red_flags = parse_string_list(request.data, "reported_red_flags", max_items=20)
+        chips = parse_string_list(payload, "symptom_chips", max_items=30)
+        red_flags = parse_string_list(payload, "reported_red_flags", max_items=20)
 
         result = run_fusion_analysis(
             pil_img,

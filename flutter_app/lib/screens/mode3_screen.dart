@@ -1,3 +1,5 @@
+import '../services/private_photo.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +26,25 @@ class _Mode3ScreenState extends State<Mode3Screen> {
 
   String? _ageGroup;
   String? _skinType;
-  String? _concern;
+  final _concerns = <String>{};
+  int _scan = 0;
+
+  void _newScan() {
+    setState(() {
+      _scan++;
+      _imageBytes = null;
+      _filename = 'face_selfie.jpg';
+      _ageGroup = null;
+      _skinType = null;
+      _concerns.clear();
+      _sensitive = null;
+      _pregnantOrNursing = false;
+      _returnGradcam = true;
+      _result = null;
+      _error = null;
+    });
+  }
+
   bool? _sensitive;
   bool _pregnantOrNursing = false;
   bool _returnGradcam = true;
@@ -43,24 +63,28 @@ class _Mode3ScreenState extends State<Mode3Screen> {
         imageQuality: 92,
       );
       if (picked == null) return;
-      final bytes = await picked.readAsBytes();
+      final bytes = await privatePhoto(picked);
       if (!mounted) return;
       setState(() {
         _imageBytes = bytes;
-        _filename = picked.name;
+        _filename = 'scan.png';
         _result = null;
         _error = null;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'Could not access photo: $e');
+      setState(
+        () => _error = 'Could not access photo. Please try another image.',
+      );
     }
   }
 
   Future<void> _runAnalysis({String? focusTrait}) async {
     final bytes = _imageBytes;
     if (bytes == null) {
-      setState(() => _error = 'Take or choose a clear front-facing photo first.');
+      setState(
+        () => _error = 'Take or choose a clear front-facing photo first.',
+      );
       return;
     }
 
@@ -78,7 +102,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
         ageGroup: _ageGroup,
         skinType: _skinType,
         sensitive: _sensitive,
-        concern: _concern,
+        concern: _concerns.join(', '),
         pregnantOrNursing: _pregnantOrNursing,
         returnGradcam: _returnGradcam,
         gradcamTrait: focusTrait,
@@ -102,7 +126,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
               'inputs': {
                 if (_skinType != null) 'skin_type': _skinType,
                 if (_ageGroup != null) 'age_group': _ageGroup,
-                if (_concern != null) 'concern': _concern,
+                if (_concerns.isNotEmpty) 'concern': _concerns.join(', '),
                 if (_sensitive != null) 'sensitive': _sensitive,
                 'pregnant_or_nursing': _pregnantOrNursing,
               },
@@ -156,12 +180,15 @@ class _Mode3ScreenState extends State<Mode3Screen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
     final quizOpts = state.catalog.mode3QuizOptions;
     final pharma = context.pharma;
-    final displayedResult = _result ?? state.savedRoutine;
-    final showingSavedOnly = _result == null && state.savedRoutine != null;
+    final saved = _scan == 0 && _imageBytes == null ? state.savedRoutine : null;
+    final displayedResult = _result ?? saved;
+    final showingSavedOnly = _result == null && saved != null;
 
-    return Scaffold(
+    return SectionScaffold(
+      accent: pharma.mode3Primary,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
@@ -169,41 +196,18 @@ class _Mode3ScreenState extends State<Mode3Screen> {
           onPressed: () => context.read<AppState>().goBackTab(),
         ),
         title: const Text('Skincare Studio'),
+        actions: [
+          TextButton.icon(
+            onPressed: _loading ? null : _newScan,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('New scan'),
+          ),
+        ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+        key: ValueKey(_scan),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          // Gradient Banner
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [pharma.mode3Primary, pharma.mode3Secondary],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 28),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Detect facial traits & build a conflict-free AM/PM routine tailored to your skin.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
           // Selfie Picker Card
           Card(
             child: Padding(
@@ -212,46 +216,23 @@ class _Mode3ScreenState extends State<Mode3Screen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (_imageBytes == null)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: pharma.mode3Primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: pharma.mode3Primary.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.face_retouching_natural_rounded,
-                              size: 38, color: pharma.mode3Primary),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Clean face, natural daylight, no heavy filters for accurate facial trait detection.',
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.35,
-                                color: pharma.textMuted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    PhotoGuide(
+                      selfie: true,
+                      onTap: _loading ? null : _showSourceSheet,
                     )
                   else
                     ClipRRect(
                       borderRadius: BorderRadius.circular(16),
                       child: AspectRatio(
                         aspectRatio: 1.15,
-                        child: Image.memory(_imageBytes!, fit: BoxFit.cover),
+                        child: Image.memory(_imageBytes!, fit: BoxFit.contain),
                       ),
                     ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.tonalIcon(
+                        child: FilledButton.icon(
                           onPressed: _loading
                               ? null
                               : () => _pickSelfie(ImageSource.camera),
@@ -281,14 +262,14 @@ class _Mode3ScreenState extends State<Mode3Screen> {
           Card(
             child: ExpansionTile(
               shape: const Border(),
-              initiallyExpanded: _result == null && state.savedRoutine == null,
+              initiallyExpanded: displayedResult == null,
               leading: Icon(Icons.tune_rounded, color: pharma.mode3Primary),
               title: const Text(
-                '10-Second Profile (Optional)',
+                'Your skin profile',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
-                'Leave blank to auto-infer from your selfie',
+                'Optional ? Add your skin type, age and goals',
                 style: TextStyle(fontSize: 12, color: pharma.textMuted),
               ),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -302,8 +283,9 @@ class _Mode3ScreenState extends State<Mode3Screen> {
                     return ChoiceChip(
                       label: Text(st),
                       selected: sel,
-                      selectedColor:
-                          pharma.mode3Primary.withValues(alpha: 0.22),
+                      selectedColor: pharma.mode3Primary.withValues(
+                        alpha: 0.22,
+                      ),
                       onSelected: (v) =>
                           setState(() => _skinType = v ? st : null),
                     );
@@ -319,52 +301,62 @@ class _Mode3ScreenState extends State<Mode3Screen> {
                     return ChoiceChip(
                       label: Text(ag),
                       selected: sel,
-                      selectedColor:
-                          pharma.mode3Primary.withValues(alpha: 0.22),
+                      selectedColor: pharma.mode3Primary.withValues(
+                        alpha: 0.22,
+                      ),
                       onSelected: (v) =>
                           setState(() => _ageGroup = v ? ag : null),
                     );
                   }).toList(),
                 ),
                 const SizedBox(height: 12),
-                _QuizLabel('Top Skincare Goal'),
+                _QuizLabel('Skincare goals (select all that apply)'),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: quizOpts.concerns.map((c) {
-                    final sel = _concern == c;
-                    return ChoiceChip(
+                    final sel = _concerns.contains(c);
+                    return FilterChip(
                       label: Text(c),
                       selected: sel,
-                      selectedColor:
-                          pharma.mode3Secondary.withValues(alpha: 0.22),
-                      onSelected: (v) =>
-                          setState(() => _concern = v ? c : null),
+                      selectedColor: pharma.mode3Secondary.withValues(
+                        alpha: 0.22,
+                      ),
+                      onSelected: (v) => setState(
+                        () => v ? _concerns.add(c) : _concerns.remove(c),
+                      ),
                     );
                   }).toList(),
                 ),
                 const SizedBox(height: 12),
+                if (_concerns.length > 2)
+                  Text(
+                    'Routine focuses on your first two goals: ${_concerns.take(2).join(", ")}.',
+                  ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Skin stings / gets red easily',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  title: const Text(
+                    'Skin stings / gets red easily',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
                   value: _sensitive ?? false,
                   onChanged: (v) => setState(() => _sensitive = v),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Pregnant or nursing (Retinoid/BHA filter)',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  title: const Text(
+                    'Pregnant or nursing (Retinoid/BHA filter)',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
                   value: _pregnantOrNursing,
                   onChanged: (v) => setState(() => _pregnantOrNursing = v),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Show AI Focus Heatmap (Grad-CAM)',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  title: const Text(
+                    'Show AI Focus Heatmap (Grad-CAM)',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
                   value: _returnGradcam,
                   onChanged: (v) => setState(() => _returnGradcam = v),
                 ),
@@ -379,7 +371,9 @@ class _Mode3ScreenState extends State<Mode3Screen> {
               decoration: BoxDecoration(
                 color: pharma.emergency.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: pharma.emergency.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: pharma.emergency.withValues(alpha: 0.4),
+                ),
               ),
               child: Text(
                 _error!,
@@ -393,17 +387,15 @@ class _Mode3ScreenState extends State<Mode3Screen> {
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: _loading ? null : () => _runAnalysis(),
-              style: FilledButton.styleFrom(
-                backgroundColor: pharma.mode3Primary,
-                foregroundColor: Colors.white,
-              ),
               icon: _loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: cs.brightness == Brightness.dark
+                            ? Colors.black
+                            : Colors.white,
                       ),
                     )
                   : const Icon(Icons.spa_rounded),
@@ -422,8 +414,11 @@ class _Mode3ScreenState extends State<Mode3Screen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Row(
                   children: [
-                    Icon(Icons.bookmark_rounded,
-                        size: 18, color: pharma.mode3Primary),
+                    Icon(
+                      Icons.bookmark_rounded,
+                      size: 18,
+                      color: pharma.mode3Primary,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'Viewing Your Saved Routine',

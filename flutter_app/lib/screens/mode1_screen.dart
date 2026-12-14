@@ -17,7 +17,9 @@ class _Mode1ScreenState extends State<Mode1Screen> {
   final _textCtrl = TextEditingController();
   final _selectedChips = <String>{};
   final _selectedRedFlags = <String>{};
-  String _bodyPart = 'face_head';
+  final _bodyParts = <String>{};
+  String get _bodyPart =>
+      _bodyParts.isEmpty ? 'unspecified' : _bodyParts.join(', ');
   double? _durationDays = 3;
   bool _pregnantOrNursing = false;
   bool _loading = false;
@@ -99,7 +101,8 @@ class _Mode1ScreenState extends State<Mode1Screen> {
         SavedScanRecord(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           mode: 'mode1',
-          title: resp.triage?.displayName ??
+          title:
+              resp.triage?.displayName ??
               prettifySnakeLabel(resp.top1?.label ?? 'Symptom Check'),
           urgency: resp.triage?.urgency ?? 'pharmacist_or_gp',
           summary: _selectedChips.isNotEmpty
@@ -130,19 +133,26 @@ class _Mode1ScreenState extends State<Mode1Screen> {
 
   void _sendToFusion() {
     context.read<AppState>().handoffSymptomsToMode2Fusion(
-          PendingFusionContext(
-            symptomText: _textCtrl.text,
-            symptomChips: _selectedChips.toList(),
-            bodyPart: _bodyPart,
-            durationDays: _durationDays,
-            reportedRedFlags: _selectedRedFlags.toList(),
-            pregnantOrNursing: _pregnantOrNursing,
-          ),
-        );
+      PendingFusionContext(
+        symptomText: _textCtrl.text,
+        symptomChips: _selectedChips.toList(),
+        bodyPart: _bodyPart,
+        durationDays: _durationDays,
+        reportedRedFlags: _selectedRedFlags.toList(),
+        pregnantOrNursing: _pregnantOrNursing,
+      ),
+    );
   }
 
+  int _scan = 0;
+
   void _reset() {
+    FocusScope.of(context).unfocus();
+    context.read<AppState>().clearPendingFusion();
     setState(() {
+      _scan++;
+      _durationDays = 3;
+      _bodyParts.clear();
       _selectedChips.clear();
       _selectedRedFlags.clear();
       _textCtrl.clear();
@@ -160,19 +170,20 @@ class _Mode1ScreenState extends State<Mode1Screen> {
     final cs = Theme.of(context).colorScheme;
 
     final chipMap = {for (final c in catalog.symptomChips) c.id: c};
-    List<SymptomChip> filterGroup(Set<String> ids) => ids
-        .where(chipMap.containsKey)
-        .map((id) => chipMap[id]!)
-        .toList();
+    List<SymptomChip> filterGroup(Set<String> ids) =>
+        ids.where(chipMap.containsKey).map((id) => chipMap[id]!).toList();
 
     final skincareChips = catalog.symptomChips
-        .where((c) =>
-            !_skinChips.contains(c.id) &&
-            !_woundChips.contains(c.id) &&
-            !_generalChips.contains(c.id))
+        .where(
+          (c) =>
+              !_skinChips.contains(c.id) &&
+              !_woundChips.contains(c.id) &&
+              !_generalChips.contains(c.id),
+        )
         .toList();
 
-    return Scaffold(
+    return SectionScaffold(
+      accent: pharma.mode1Primary,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
@@ -181,48 +192,35 @@ class _Mode1ScreenState extends State<Mode1Screen> {
         ),
         title: const Text('Symptom Check'),
         actions: [
-          if (_selectedChips.isNotEmpty || _result != null)
-            TextButton.icon(
-              onPressed: _reset,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Reset'),
-            ),
+          TextButton.icon(
+            onPressed: _loading ? null : _reset,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('New scan'),
+          ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+        key: ValueKey(_scan),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          // Header banner
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [pharma.mode1Primary, pharma.mode1Secondary],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.touch_app_rounded, color: Colors.white, size: 28),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Tap what you feel below — no photo required. Combine with a photo later for Fusion accuracy.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-              ],
+          const Text(
+            'What are you experiencing?',
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.6,
             ),
           ),
-          const SizedBox(height: 16),
-
+          const SizedBox(height: 6),
+          Text(
+            'Choose all that apply or describe your symptoms below.',
+            style: TextStyle(
+              color: pharma.textMuted,
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 20),
           // Symptom Groups
           _ChipSectionCard(
             title: 'Skin & Rash Symptoms',
@@ -260,21 +258,29 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Affected Area & Duration',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    'Affected Areas & Duration',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: catalog.bodyParts.map((part) {
-                      final selected = _bodyPart == part;
-                      return ChoiceChip(
+                      final selected = _bodyParts.contains(part);
+                      return FilterChip(
                         label: Text(prettifySnakeLabel(part)),
                         selected: selected,
-                        selectedColor:
-                            pharma.mode1Primary.withValues(alpha: 0.22),
-                        onSelected: (_) => setState(() => _bodyPart = part),
+                        selectedColor: pharma.mode1Primary.withValues(
+                          alpha: 0.22,
+                        ),
+                        onSelected: (v) => setState(
+                          () => v
+                              ? _bodyParts.add(part)
+                              : _bodyParts.remove(part),
+                        ),
                       );
                     }).toList(),
                   ),
@@ -291,30 +297,34 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: [
-                      ('< 3 days', 2.0),
-                      ('3–7 days', 5.0),
-                      ('1–2 weeks', 10.0),
-                      ('2+ weeks', 21.0),
-                    ].map((opt) {
-                      final selected = _durationDays == opt.$2;
-                      return ChoiceChip(
-                        label: Text(opt.$1),
-                        selected: selected,
-                        selectedColor:
-                            pharma.mode1Primary.withValues(alpha: 0.22),
-                        onSelected: (_) =>
-                            setState(() => _durationDays = opt.$2),
-                      );
-                    }).toList(),
+                    children:
+                        [
+                          ('< 3 days', 2.0),
+                          ('3–7 days', 5.0),
+                          ('1–2 weeks', 10.0),
+                          ('2+ weeks', 21.0),
+                        ].map((opt) {
+                          final selected = _durationDays == opt.$2;
+                          return ChoiceChip(
+                            label: Text(opt.$1),
+                            selected: selected,
+                            selectedColor: pharma.mode1Primary.withValues(
+                              alpha: 0.22,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _durationDays = opt.$2),
+                          );
+                        }).toList(),
                   ),
                   const SizedBox(height: 12),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
                       'Pregnant or nursing',
-                      style:
-                          TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     subtitle: Text(
                       'Adds pregnancy medication safety check',
@@ -397,7 +407,9 @@ class _Mode1ScreenState extends State<Mode1Screen> {
               decoration: BoxDecoration(
                 color: pharma.emergency.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: pharma.emergency.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: pharma.emergency.withValues(alpha: 0.4),
+                ),
               ),
               child: Text(
                 _error!,
@@ -411,17 +423,15 @@ class _Mode1ScreenState extends State<Mode1Screen> {
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: _loading ? null : _analyze,
-              style: FilledButton.styleFrom(
-                backgroundColor: pharma.mode1Primary,
-                foregroundColor: Colors.white,
-              ),
               icon: _loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: cs.brightness == Brightness.dark
+                            ? Colors.black
+                            : Colors.white,
                       ),
                     )
                   : const Icon(Icons.psychology_rounded),
@@ -443,10 +453,10 @@ class _Mode1ScreenState extends State<Mode1Screen> {
             // Seamless Next Mode Routing Card
             if (_result!.recommendedNextMode == 'mode2_photo_scan') ...[
               _NextStepActionCard(
-                title: 'Confirm with a Skin Photo',
+                title: 'Include a skin photo',
                 subtitle:
-                    'Attach a close-up photo while keeping your selected symptoms for higher screening accuracy.',
-                buttonLabel: 'Add Photo to Confirm',
+                    'Compare a close-up photo with the symptoms you selected.',
+                buttonLabel: 'Add photo',
                 icon: Icons.add_a_photo_rounded,
                 colors: [pharma.mode2Primary, pharma.mode2Secondary],
                 onPressed: _sendToFusion,
@@ -456,8 +466,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                 'mode3_skincare_scan') ...[
               _NextStepActionCard(
                 title: 'Build Your AM/PM Skincare Routine',
-                subtitle:
-                    'Open Skincare Studio to detect facial traits and generate a safe AM/PM routine.',
+                subtitle: 'Open Skincare Studio to detect facial traits and generate a safe AM/PM routine.',
                 buttonLabel: 'Open Skincare Studio',
                 icon: Icons.auto_awesome_rounded,
                 colors: [pharma.mode3Primary, pharma.mode3Secondary],

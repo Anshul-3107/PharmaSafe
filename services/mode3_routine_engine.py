@@ -4,7 +4,7 @@ PharmaSafe Mode 3 (Skincare & Face Analysis).
 
 Combines:
   - Mode 3 EfficientNetV2-S predicted facial traits
-  - Optional user quiz profile (age_group, skin_type, sensitive, primary_concern, pregnant_or_nursing)
+  - Optional user quiz profile (age_group, skin_type, sensitive, concerns, pregnant_or_nursing)
   - 1,120 sanitized rules in D:/PharmaSafe/data/processed/skincare_rules_clean.json
 """
 
@@ -14,7 +14,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path(r"D:\PharmaSafe")
+from .integrity import verified_file
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RULES_PATH = PROJECT_ROOT / "data" / "processed" / "skincare_rules_clean.json"
 
 TRAIT_DISPLAY_NAMES = {
@@ -113,7 +115,7 @@ STRONG_EXFOLIANT_OR_RETINOID = {
 
 class SkincareRoutineEngine:
     def __init__(self, rules_path: Path = DEFAULT_RULES_PATH) -> None:
-        with open(rules_path, encoding="utf-8") as f:
+        with verified_file(rules_path) as f:
             self.rules: list[dict[str, Any]] = json.load(f)
 
     def _infer_skin_profile(
@@ -146,22 +148,25 @@ class SkincareRoutineEngine:
 
         age_group = quiz.get("age_group") or ("25-36" if "wrinkles_aging" not in detected_traits else "37-45")
         pregnant_or_nursing = bool(quiz.get("pregnant_or_nursing", False))
-        primary_concern = quiz.get("concern")
+        concerns = list(dict.fromkeys(c.strip() for c in (quiz.get("concern") or "").split(",") if c.strip()))
 
         return {
             "age_group": str(age_group),
             "skin_type": str(skin_type),
             "sensitive": sensitive,
             "pregnant_or_nursing": pregnant_or_nursing,
-            "quiz_concern": primary_concern,
+            "quiz_concern": ", ".join(concerns) or None,
+            "quiz_concerns": concerns,
         }
 
     def _select_best_rule_for_trait(
         self,
         trait: str,
         profile: dict[str, Any],
+        concern: str | None,
     ) -> dict[str, Any] | None:
-        candidates = [r for r in self.rules if r.get("mode3_trait") == trait]
+        candidates = [r for r in self.rules if r.get("mode3_trait") == trait
+                      and (concern is None or r["concern"] == concern)]
         if not candidates:
             return None
 
@@ -169,15 +174,9 @@ class SkincareRoutineEngine:
             s_sens = 2 if r["sensitive"] == profile["sensitive"] else 0
             s_skin = 2 if r["skin_type"].lower() == profile["skin_type"].lower() else 0
             s_age = 1 if r["age_group"] == profile["age_group"] else 0
-            s_concern = (
-                2
-                if profile.get("quiz_concern")
-                and r["concern"].lower() == str(profile["quiz_concern"]).lower()
-                else 0
-            )
             # Prefer fewer harsh warnings when sensitivity is true
             s_clean = -len(r.get("safety_warnings", []))
-            return (s_sens + s_skin + s_concern + s_age, s_sens, s_skin, s_clean)
+            return (s_sens + s_skin + s_age, s_sens, s_skin, s_clean)
 
         return max(candidates, key=score_rule)
 
@@ -190,29 +189,30 @@ class SkincareRoutineEngine:
         probs = {t["trait"]: float(t["probability"]) for t in trait_results}
         profile = self._infer_skin_profile(detected, probs, quiz)
 
-        # Pick up to top 2 actionable concerns (excluding pure skin-type traits oily/dry/normal)
-        actionable = [t for t in TRAIT_PRIORITY_ORDER if t in detected]
-        if not actionable and profile.get("quiz_concern"):
-            # Map quiz concern via rules if model saw normal/clear
-            matched = [r["mode3_trait"] for r in self.rules if r["concern"].lower() == str(profile["quiz_concern"]).lower()]
-            if matched:
-                actionable = [matched[0]]
-
-        # If skin is purely normal/clear and no concern requested, provide balanced barrier maintenance
-        if not actionable:
+        # Distinct goals can share a visual trait (e.g. Sun Tan and Dullness).
+        by_goal = {r["concern"].casefold(): r for r in self.rules}
+        targets = []
+        for goal in profile["quiz_concerns"]:
+            rule = by_goal.get(goal.casefold())
+            if rule:
+                targets.append((rule["mode3_trait"], rule["concern"]))
+        requested = {trait for trait, _ in targets}
+        for trait in sorted(detected, key=probs.get, reverse=True):
+            if trait in TRAIT_PRIORITY_ORDER and trait not in requested:
+                targets.append((trait, None))
+        if not targets:
             return self._build_maintenance_routine(profile, detected)
 
-        # Sort actionable traits by predicted probability descending, keeping redness priority when strong
-        actionable.sort(key=lambda t: probs.get(t, 0.0), reverse=True)
-        chosen_traits = actionable[:2]
+        targets = targets[:2]
+        chosen_traits = list(dict.fromkeys(trait for trait, _ in targets))
 
         matched_rules: list[dict[str, Any]] = []
         active_conc_map: dict[str, str] = {}
         raw_effects: list[str] = []
         require_spf = False
 
-        for trait in chosen_traits:
-            rule = self._select_best_rule_for_trait(trait, profile)
+        for trait, concern in targets:
+            rule = self._select_best_rule_for_trait(trait, profile, concern)
             if rule is None:
                 continue
             matched_rules.append(

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,8 +30,62 @@ class PendingFusionContext {
 
 class AppState extends ChangeNotifier {
   static const _kThemeMode = 'pharmasafe_theme_mode';
-  static const _kHistory = 'pharmasafe_scan_history';
-  static const _kSavedRoutine = 'pharmasafe_saved_routine';
+  AppState({
+    required this.accountId,
+    required this.username,
+    required this.token,
+    required this.onExpired,
+  });
+  final String accountId;
+  final String username;
+  final String token;
+  final VoidCallback onExpired;
+  String get _kHistory => 'pharmasafe_scan_history_$accountId';
+  String get _kSavedRoutine => 'pharmasafe_saved_routine_$accountId';
+
+  static const _vault = FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false),
+  );
+  bool _saveHistory = true;
+  bool get saveHistory => _saveHistory;
+  String get _historyPreference => 'history_enabled_$accountId';
+
+  // Preserve the original account suffix, including unassigned pre-login data.
+  static Future<void> migrateLocalRecords() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys()) {
+      if (!RegExp(r'^pharmasafe_(scan_history|saved_routine)(_[a-zA-Z0-9-]+)?$')
+          .hasMatch(key)) {
+        continue;
+      }
+      final original = prefs.getString(key);
+      if (original == null) continue;
+      final existing = await _vault.read(key: key);
+      if (existing == null) await _vault.write(key: key, value: original);
+      if (await _vault.read(key: key) != original) {
+        throw StateError('Could not verify private storage.');
+      }
+      if (!await prefs.remove(key)) throw StateError('Migration incomplete.');
+    }
+  }
+
+  Future<void> setSaveHistory(bool enabled) async {
+    await _vault.write(key: _historyPreference, value: enabled.toString());
+    _saveHistory = enabled;
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    final client = apiClient;
+    onExpired();
+    try {
+      await client.account('logout');
+    } on ApiException {
+      // Local sign-out still applies offline. Server tokens expire or rotate on login.
+    } finally {
+      client.dispose();
+    }
+  }
 
   /// Uses USB adb reverse localhost by default; override at build/run time via:
   /// `--dart-define=PHARMASAFE_API_URL=https://your-app.up.railway.app/api/v1`
@@ -63,11 +118,17 @@ class AppState extends ChangeNotifier {
   Mode3Response? get savedRoutine => _savedRoutine;
   PendingFusionContext? get pendingFusion => _pendingFusion;
 
-  PharmaSafeApiClient get apiClient =>
-      PharmaSafeApiClient(baseUrl: defaultBaseUrl, apiKey: defaultApiKey);
+  PharmaSafeApiClient get apiClient => PharmaSafeApiClient(
+    baseUrl: defaultBaseUrl,
+    apiKey: defaultApiKey,
+    token: token,
+    onExpired: onExpired,
+  );
 
   Future<void> init() async {
+    await migrateLocalRecords();
     _prefs = await SharedPreferences.getInstance();
+    _saveHistory = await _vault.read(key: _historyPreference) != 'false';
 
     final rawTheme = _prefs?.getString(_kThemeMode);
     _themeMode = switch (rawTheme) {
@@ -76,7 +137,7 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
 
-    final rawHistory = _prefs?.getString(_kHistory);
+    final rawHistory = await _vault.read(key: _kHistory);
     if (rawHistory != null && rawHistory.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawHistory) as List<dynamic>;
@@ -89,7 +150,7 @@ class AppState extends ChangeNotifier {
       }
     }
 
-    final rawRoutine = _prefs?.getString(_kSavedRoutine);
+    final rawRoutine = await _vault.read(key: _kSavedRoutine);
     if (rawRoutine != null && rawRoutine.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawRoutine) as Map<String, dynamic>;
@@ -112,14 +173,9 @@ class AppState extends ChangeNotifier {
           urgency: r.urgency,
           summary: r.summary,
           createdAtIso: r.createdAtIso,
-          details: {
-            'response': stripLargeImageFields(_savedRoutine!.rawJson!),
-          },
+          details: {'response': stripLargeImageFields(_savedRoutine!.rawJson!)},
         );
-        await _prefs?.setString(
-          _kHistory,
-          jsonEncode(_history.map((e) => e.toJson()).toList()),
-        );
+        await _writeHistory(_history);
       }
     }
 
@@ -192,50 +248,53 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addHistoryRecord(SavedScanRecord record) async {
-    _history.insert(0, record);
-    if (_history.length > 30) {
-      _history = _history.sublist(0, 30);
-    }
-    notifyListeners();
-    await _prefs?.setString(
-      _kHistory,
-      jsonEncode(_history.map((e) => e.toJson()).toList()),
-    );
-  }
-
-  Future<void> deleteHistoryRecord(String id) async {
-    _history.removeWhere((e) => e.id == id);
-    notifyListeners();
-    if (_history.isEmpty) {
-      await _prefs?.remove(_kHistory);
+  Future<void> _writeHistory(List<SavedScanRecord> records) async {
+    if (records.isEmpty) {
+      await _vault.delete(key: _kHistory);
     } else {
-      await _prefs?.setString(
-        _kHistory,
-        jsonEncode(_history.map((e) => e.toJson()).toList()),
+      await _vault.write(
+        key: _kHistory,
+        value: jsonEncode(
+          records.map((e) => stripLargeImageFields(e.toJson())).toList(),
+        ),
       );
     }
+    _history = records;
+    notifyListeners();
   }
 
-  Future<void> clearHistory() async {
-    _history = [];
-    notifyListeners();
-    await _prefs?.remove(_kHistory);
+  // Serialize updates so a pending save cannot restore a deleted entry.
+  Future<void> _writes = Future.value();
+  Future<void> _updateHistory(List<SavedScanRecord> Function() next) {
+    final write = _writes.then((_) => _writeHistory(next()));
+    _writes = write.catchError((Object _) {});
+    return write;
   }
+
+  Future<void> addHistoryRecord(SavedScanRecord record) async {
+    if (!_saveHistory) return;
+    await _updateHistory(() => [record, ..._history.take(29)]);
+  }
+
+  Future<void> deleteHistoryRecord(String id) =>
+      _updateHistory(() => _history.where((e) => e.id != id).toList());
+
+  Future<void> clearHistory() => _updateHistory(() => []);
 
   Future<void> saveRoutine(Mode3Response response) async {
+    final raw = response.rawJson;
+    if (raw == null) return;
+    await _vault.write(
+      key: _kSavedRoutine,
+      value: jsonEncode(stripLargeImageFields(raw)),
+    );
     _savedRoutine = response;
     notifyListeners();
-    if (response.rawJson != null) {
-      final compact = Map<String, dynamic>.from(response.rawJson!);
-      compact.remove('gradcam_overlay_png_base64');
-      await _prefs?.setString(_kSavedRoutine, jsonEncode(compact));
-    }
   }
 
   Future<void> clearSavedRoutine() async {
+    await _vault.delete(key: _kSavedRoutine);
     _savedRoutine = null;
     notifyListeners();
-    await _prefs?.remove(_kSavedRoutine);
   }
 }

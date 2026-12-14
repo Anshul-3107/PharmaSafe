@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_screen.dart';
+import 'screens/account_screen.dart';
 import 'screens/mode1_screen.dart';
 import 'screens/mode2_screen.dart';
 import 'screens/mode3_screen.dart';
@@ -10,9 +13,84 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final appState = AppState();
-  await appState.init();
-  runApp(PharmaSafeApp(appState: appState));
+  try {
+    await AppState.migrateLocalRecords();
+  } catch (_) {
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Private storage is unavailable. Unlock your device and try again.',
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(onPressed: main, child: const Text('Retry')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+  runApp(const AccountGate());
+}
+
+class AccountGate extends StatefulWidget {
+  const AccountGate({super.key});
+  @override
+  State<AccountGate> createState() => _AccountGateState();
+}
+
+class _AccountGateState extends State<AccountGate> {
+  AppState? active;
+  Timer? expiry;
+
+  @override
+  void dispose() {
+    expiry?.cancel();
+    super.dispose();
+  }
+
+  Future<void> open(Map<String, dynamic> data) async {
+    late final AppState next;
+    next = AppState(
+      accountId: data['account_id'] as String,
+      username: data['username'] as String,
+      token: data['token'] as String,
+      onExpired: () {
+        if (mounted && active == next) {
+          expiry?.cancel();
+          setState(() {
+            active = null;
+          });
+        }
+      },
+    );
+    await next.init();
+    if (mounted) {
+      setState(() => active = next);
+      expiry = Timer(const Duration(hours: 12), next.onExpired);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (active != null) return PharmaSafeApp(appState: active!);
+    return MaterialApp(
+      title: 'PharmaSafe',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme(),
+      darkTheme: AppTheme.darkTheme(),
+      home: AccountScreen(onSuccess: open),
+    );
+  }
 }
 
 class PharmaSafeApp extends StatelessWidget {
@@ -61,10 +139,7 @@ class PharmaSafeShell extends StatelessWidget {
         }
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: state.activeTabIndex,
-          children: _screens,
-        ),
+        body: IndexedStack(index: state.activeTabIndex, children: _screens),
       ),
     );
   }

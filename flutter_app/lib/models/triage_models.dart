@@ -17,7 +17,8 @@ class HealthStatus {
   final String? device;
 
   factory HealthStatus.fromJson(Map<String, dynamic> json) {
-    final rawVersions = json['registered_versions'] as Map<String, dynamic>? ?? {};
+    final rawVersions =
+        json['registered_versions'] as Map<String, dynamic>? ?? {};
     return HealthStatus(
       status: json['status']?.toString() ?? 'unknown',
       service: json['service']?.toString() ?? 'pharmasafe-api',
@@ -226,7 +227,8 @@ class TriageGuidance {
 
   factory TriageGuidance.fromJson(Map<String, dynamic> json) {
     return TriageGuidance(
-      displayName: json['display_name']?.toString() ?? 'Skin Screening Guidance',
+      displayName:
+          json['display_name']?.toString() ?? 'Skin Screening Guidance',
       category: json['category']?.toString() ?? '',
       urgency: json['urgency']?.toString() ?? 'pharmacist_or_gp',
       urgencyEscalated: json['urgency_escalated'] == true,
@@ -237,7 +239,8 @@ class TriageGuidance {
       otcGuidance: _stringList(json['otc_guidance']),
       doNotDo: _stringList(json['do_not_do']),
       redFlags: _stringList(json['red_flags']),
-      disclaimer: json['disclaimer']?.toString() ??
+      disclaimer:
+          json['disclaimer']?.toString() ??
           'Informational screening only—consult a clinician or pharmacist.',
       recommendedNextMode: json['recommended_next_mode']?.toString(),
     );
@@ -421,9 +424,9 @@ class ActiveIngredientStep {
   }
 
   Map<String, dynamic> toJson() => {
-        'ingredient': ingredient,
-        'concentration': concentration,
-      };
+    'ingredient': ingredient,
+    'concentration': concentration,
+  };
 }
 
 class AmRoutine {
@@ -530,7 +533,9 @@ class SkincareRoutine {
     final targetedRaw = json['targeted_traits'] as List<dynamic>? ?? [];
     final targeted = targetedRaw
         .whereType<Map<String, dynamic>>()
-        .map((e) => e['display_name']?.toString() ?? e['trait']?.toString() ?? '')
+        .map(
+          (e) => e['display_name']?.toString() ?? e['trait']?.toString() ?? '',
+        )
         .where((s) => s.isNotEmpty)
         .toList();
 
@@ -545,8 +550,8 @@ class SkincareRoutine {
       ),
       activeConflictsResolved: _stringList(json['active_conflicts_resolved']),
       safetyWarnings: _stringList(json['safety_warnings']),
-      disclaimer: json['disclaimer']?.toString() ??
-          'Cosmetic skincare guidance only.',
+      disclaimer:
+          json['disclaimer']?.toString() ?? 'Cosmetic skincare guidance only.',
     );
   }
 }
@@ -600,8 +605,7 @@ class Mode3Response {
           .map(Mode3Trait.fromJson)
           .toList(),
       detectedTraits: _stringList(json['detected_traits']),
-      routine:
-          routineMap != null ? SkincareRoutine.fromJson(routineMap) : null,
+      routine: routineMap != null ? SkincareRoutine.fromJson(routineMap) : null,
       gradcamTrait: json['gradcam_trait']?.toString(),
       gradcamOverlayPngBase64: json['gradcam_overlay_png_base64']?.toString(),
       rawJson: json,
@@ -713,30 +717,30 @@ class SavedScanRecord {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'mode': mode,
-        'title': title,
-        'urgency': urgency,
-        'summary': summary,
-        'created_at_iso': createdAtIso,
-        if (details != null) 'details': details,
-      };
+    'id': id,
+    'mode': mode,
+    'title': title,
+    'urgency': urgency,
+    'summary': summary,
+    'created_at_iso': createdAtIso,
+    if (details != null) 'details': details,
+  };
 }
 
 /// Removes large base64 image payloads (such as Grad-CAM overlays) before
 /// persisting scan history locally on device.
 Map<String, dynamic> stripLargeImageFields(Map<String, dynamic> json) {
-  final copy = <String, dynamic>{};
-  for (final entry in json.entries) {
-    if (entry.key == 'gradcam_overlay_png_base64') continue;
-    final val = entry.value;
-    if (val is Map<String, dynamic>) {
-      copy[entry.key] = stripLargeImageFields(val);
-    } else {
-      copy[entry.key] = val;
-    }
+  dynamic clean(dynamic value) {
+    if (value is Map<String, dynamic>) return stripLargeImageFields(value);
+    if (value is List) return value.map(clean).toList();
+    return value;
   }
-  return copy;
+
+  return {
+    for (final entry in json.entries)
+      if (entry.key != 'gradcam_overlay_png_base64')
+        entry.key: clean(entry.value),
+  };
 }
 
 List<String> _stringList(dynamic raw) {

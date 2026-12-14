@@ -1,3 +1,4 @@
+from .accounts import Login, Logout, Register
 from django.urls import path
 
 from .views import (
@@ -10,6 +11,9 @@ from .views import (
 )
 
 urlpatterns = [
+    path("auth/register/", Register.as_view()),
+    path("auth/login/", Login.as_view()),
+    path("auth/logout/", Logout.as_view()),
     path("health/", HealthView.as_view(), name="api-health"),
     path("mode1/catalog/", Mode1CatalogView.as_view(), name="mode1-catalog"),
     path("mode1/triage/", Mode1TriageView.as_view(), name="mode1-triage"),

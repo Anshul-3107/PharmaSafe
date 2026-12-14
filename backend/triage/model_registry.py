@@ -14,13 +14,14 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image
+from services.integrity import verified_file
 
 from services import Mode1TriageEngine, Mode2Predictor, Mode3Predictor, fuse_mode1_and_mode2
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 REGISTRY_PATH = PROJECT_ROOT / "artifacts" / "production_models.json"
 
-_init_lock = threading.Lock()
+_vision_init_lock = threading.Lock()
 _mode1_lock = threading.Lock()
 _mode2_lock = threading.Lock()
 _mode3_lock = threading.Lock()
@@ -31,14 +32,14 @@ _mode3_predictor: Mode3Predictor | None = None
 
 
 def get_production_manifest() -> dict[str, Any]:
-    with open(REGISTRY_PATH, encoding="utf-8") as f:
+    with verified_file(REGISTRY_PATH) as f:
         return json.load(f)
 
 
 def get_mode1_engine() -> Mode1TriageEngine:
     global _mode1_engine
     if _mode1_engine is None:
-        with _init_lock:
+        with _mode1_lock:
             if _mode1_engine is None:
                 _mode1_engine = Mode1TriageEngine()
     return _mode1_engine
@@ -47,7 +48,7 @@ def get_mode1_engine() -> Mode1TriageEngine:
 def get_mode2_predictor() -> Mode2Predictor:
     global _mode2_predictor
     if _mode2_predictor is None:
-        with _init_lock:
+        with _vision_init_lock:
             if _mode2_predictor is None:
                 _mode2_predictor = Mode2Predictor(registry_path=REGISTRY_PATH, enable_gradcam=True)
     return _mode2_predictor
@@ -56,7 +57,7 @@ def get_mode2_predictor() -> Mode2Predictor:
 def get_mode3_predictor() -> Mode3Predictor:
     global _mode3_predictor
     if _mode3_predictor is None:
-        with _init_lock:
+        with _vision_init_lock:
             if _mode3_predictor is None:
                 _mode3_predictor = Mode3Predictor(registry_path=REGISTRY_PATH, enable_gradcam=True)
     return _mode3_predictor

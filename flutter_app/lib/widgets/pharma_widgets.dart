@@ -45,7 +45,10 @@ class ThemeSwitchPill extends StatelessWidget {
               onTap: () => onChanged(item.$1),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: selected ? cs.primary : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
@@ -78,152 +81,240 @@ class ThemeSwitchPill extends StatelessWidget {
   }
 }
 
-class ModeHeroCard extends StatelessWidget {
-  const ModeHeroCard({
+/// Keeps the section accent on navigation and controls, separate from urgency.
+class SectionScaffold extends StatelessWidget {
+  const SectionScaffold({
     super.key,
-    required this.badge,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.gradientColors,
-    required this.onTap,
-    this.trailingTag,
+    required this.accent,
+    required this.appBar,
+    required this.body,
   });
-
-  final String badge;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final List<Color> gradientColors;
-  final VoidCallback onTap;
-  final String? trailingTag;
+  final Color accent;
+  final AppBar appBar;
+  final Widget body;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final header = Color.alphaBlend(
+      accent.withValues(alpha: dark ? .12 : .14),
+      theme.scaffoldBackgroundColor,
+    );
+    final scheme = theme.colorScheme.copyWith(
+      primary: accent,
+      onPrimary: dark ? const Color(0xFF141414) : Colors.white,
+      primaryContainer: Color.alphaBlend(
+        accent.withValues(alpha: .18),
+        theme.colorScheme.surface,
+      ),
+      onPrimaryContainer: accent,
+    );
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: scheme,
+        appBarTheme: theme.appBarTheme.copyWith(
+          backgroundColor: header,
+          foregroundColor: accent,
+          titleTextStyle: theme.appBarTheme.titleTextStyle?.copyWith(
+            color: accent,
+          ),
+        ),
+        chipTheme: theme.chipTheme.copyWith(
+          backgroundColor: Color.alphaBlend(
+            accent.withValues(alpha: .055),
+            theme.colorScheme.surface,
+          ),
+          selectedColor: accent.withValues(alpha: .21),
+          checkmarkColor: accent,
+          side: BorderSide(color: accent.withValues(alpha: .23)),
+        ),
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: accent, width: 1.8),
+          ),
+        ),
+      ),
+      child: Scaffold(
+        appBar: appBar,
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [header, theme.scaffoldBackgroundColor],
+              stops: const [0, .42],
+            ),
+          ),
+          child: body,
+        ),
+      ),
+    );
+  }
+}
+
+class ModeHeroCard extends StatelessWidget {
+  const ModeHeroCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.action,
+    required this.background,
+    required this.tint,
+    required this.illustration,
+    required this.onTap,
+  });
+  final String title, subtitle, action;
+  final Color background, tint;
+  final CustomPainter illustration;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: background,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: LinearGradient(
-              colors: gradientColors,
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: gradientColors.first.withValues(alpha: 0.16),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.30),
-                    ),
-                  ),
-                  child: Icon(icon, color: Colors.white, size: 28),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          Container(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final artSize = (bounds.maxWidth * .33).clamp(76, 136).toDouble();
+              final showArt =
+                  bounds.maxWidth >= 250 &&
+                  MediaQuery.textScalerOf(context).scale(14) < 22;
+              return Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 21,
+                            height: 1.15,
+                            letterSpacing: -.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            color: Color(0xEBFFFFFF),
+                            fontSize: 14,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: tint,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
+                              horizontal: 13,
+                              vertical: 11,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.20),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              badge,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.3,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    action,
+                                    style: TextStyle(
+                                      color: background,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 18,
+                                  color: background,
+                                ),
+                              ],
                             ),
                           ),
-                          if (trailingTag != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.24),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                trailingTag!,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          fontSize: 13,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  if (showArt) ...[
+                    const SizedBox(width: 6),
+                    CustomPaint(
+                      size: Size.square(artSize),
+                      painter: illustration,
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class PhotoGuide extends StatelessWidget {
+  const PhotoGuide({super.key, required this.selfie, required this.onTap});
+  final bool selfie;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final accent = selfie ? context.pharma.mode3Primary : colors.primary;
+    return Material(
+      borderRadius: BorderRadius.circular(14),
+      color: accent.withValues(alpha: .12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Icon(
+                selfie
+                    ? Icons.face_retouching_natural_outlined
+                    : Icons.center_focus_strong_rounded,
+                color: accent,
+                size: 42,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                selfie ? 'Add a front-facing photo' : 'Add a close-up photo',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  letterSpacing: -.35,
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.20),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                selfie
+                    ? 'Face the light and keep your whole face in view. Skip filters and heavy makeup.'
+                    : 'Fill the frame with the area you want to check. Use daylight and turn off the flash.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: context.pharma.textMuted,
+                  fontSize: 14,
+                  height: 1.45,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -269,13 +360,9 @@ class UrgencyBannerCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [
-            baseColor.withValues(alpha: isDark ? 0.24 : 0.16),
-            baseColor.withValues(alpha: isDark ? 0.10 : 0.06),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        color: Color.alphaBlend(
+          baseColor.withValues(alpha: isDark ? .16 : .07),
+          cs.surface,
         ),
         border: Border.all(
           color: baseColor.withValues(alpha: 0.55),
@@ -380,11 +467,11 @@ class UrgencyBannerCard extends StatelessWidget {
   }
 
   String _statusLabel(String s) => switch (s) {
-        'confident' => 'High Model Confidence',
-        'moderate_confidence' => 'Moderate Confidence',
-        'emergency_override' => 'Emergency Safety Override',
-        _ => 'Uncertain (<60% Cutoff)',
-      };
+    'confident' => 'High Model Confidence',
+    'moderate_confidence' => 'Moderate Confidence',
+    'emergency_override' => 'Emergency Safety Override',
+    _ => 'Uncertain (<60% Cutoff)',
+  };
 }
 
 class _PillBadge extends StatelessWidget {
@@ -446,6 +533,11 @@ class DifferentialProbCard extends StatelessWidget {
     final pharma = context.pharma;
 
     return Card(
+      color: Color.alphaBlend(
+        accentColor.withValues(alpha: .065),
+        Theme.of(context).cardTheme.color ??
+            Theme.of(context).colorScheme.surface,
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -475,7 +567,9 @@ class DifferentialProbCard extends StatelessWidget {
                   ? accentColor
                   : accentColor.withValues(alpha: idx == 1 ? 0.65 : 0.42);
               return Padding(
-                padding: EdgeInsets.only(bottom: idx == items.length - 1 ? 0 : 12),
+                padding: EdgeInsets.only(
+                  bottom: idx == items.length - 1 ? 0 : 12,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -487,8 +581,9 @@ class DifferentialProbCard extends StatelessWidget {
                             prettifySnakeLabel(item.label),
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight:
-                                  idx == 0 ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: idx == 0
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                               color: cs.onSurface,
                             ),
                           ),
@@ -755,8 +850,11 @@ class QualityRetakeCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.error_outline_rounded,
-                      size: 18, color: pharma.urgentCare),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 18,
+                    color: pharma.urgentCare,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -777,7 +875,10 @@ class QualityRetakeCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _StatBadge(label: 'Size', value: '${quality.width}x${quality.height}'),
+              _StatBadge(
+                label: 'Size',
+                value: '${quality.width}x${quality.height}',
+              ),
               _StatBadge(
                 label: 'Sharpness',
                 value: quality.blurScore.toStringAsFixed(0),
@@ -876,8 +977,11 @@ class _GradCamViewerCardState extends State<GradCamViewerCard> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.visibility_rounded,
-                        color: widget.accentColor, size: 20),
+                    Icon(
+                      Icons.visibility_rounded,
+                      color: widget.accentColor,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     const Text(
                       'Where the AI Focused',
@@ -912,9 +1016,7 @@ class _GradCamViewerCardState extends State<GradCamViewerCard> {
                   fit: StackFit.expand,
                   children: [
                     Image.memory(
-                      _showHeatmap
-                          ? widget.gradcamBytes
-                          : widget.originalBytes,
+                      _showHeatmap ? widget.gradcamBytes : widget.originalBytes,
                       fit: BoxFit.cover,
                       gaplessPlayback: true,
                     ),
@@ -947,10 +1049,7 @@ class _GradCamViewerCardState extends State<GradCamViewerCard> {
             const SizedBox(height: 8),
             Text(
               'Warm red/yellow zones highlight visual regions influencing the screening model.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: pharma.textMuted,
-              ),
+              style: TextStyle(fontSize: 12.5, color: pharma.textMuted),
             ),
             if (cs.brightness == Brightness.dark) const SizedBox.shrink(),
           ],
@@ -967,25 +1066,21 @@ class PharmaDisclaimerFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final pharma = context.pharma;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: pharma.borderSubtle),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.health_and_safety_outlined,
-              size: 18, color: pharma.textMuted),
+          Icon(
+            Icons.health_and_safety_outlined,
+            size: 18,
+            color: pharma.textMuted,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              text ??
-                  'Informational health screening & OTC safety education only — not a medical diagnosis.',
+              text ?? 'Informational health screening & OTC safety education only — not a medical diagnosis.',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.35,
@@ -1031,18 +1126,21 @@ class FusionComparisonCard extends StatelessWidget {
                 const Expanded(
                   child: Text(
                     'Photo + Symptom Summary',
-                    style:
-                        TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
-                    color: (fusion.agreement
-                            ? pharma.selfCare
-                            : pharma.pharmacist)
-                        .withValues(alpha: 0.16),
+                    color:
+                        (fusion.agreement ? pharma.selfCare : pharma.pharmacist)
+                            .withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -1204,8 +1302,10 @@ class SkincareTraitsCard extends StatelessWidget {
                 const Expanded(
                   child: Text(
                     'Detected Facial Traits',
-                    style:
-                        TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -1223,11 +1323,13 @@ class SkincareTraitsCard extends StatelessWidget {
               runSpacing: 8,
               children: sorted.map((t) {
                 final isFocus = activeGradcamTrait == t.trait;
-                final accent =
-                    t.detected ? pharma.mode3Primary : pharma.textMuted;
+                final accent = t.detected
+                    ? pharma.mode3Primary
+                    : pharma.textMuted;
                 return ActionChip(
-                  onPressed:
-                      onTapTrait != null ? () => onTapTrait!(t.trait) : null,
+                  onPressed: onTapTrait != null
+                      ? () => onTapTrait!(t.trait)
+                      : null,
                   backgroundColor: t.detected
                       ? pharma.mode3Primary.withValues(alpha: 0.16)
                       : cs.surfaceContainerLow,
@@ -1235,16 +1337,17 @@ class SkincareTraitsCard extends StatelessWidget {
                     color: isFocus
                         ? pharma.mode3Secondary
                         : (t.detected
-                            ? pharma.mode3Primary.withValues(alpha: 0.45)
-                            : pharma.borderSubtle),
+                              ? pharma.mode3Primary.withValues(alpha: 0.45)
+                              : pharma.borderSubtle),
                     width: isFocus ? 1.8 : 1,
                   ),
                   label: Text(
                     '${t.displayName} ${(t.probability * 100).toStringAsFixed(0)}%',
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight:
-                          t.detected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: t.detected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: t.detected ? accent : pharma.textMuted,
                     ),
                   ),
@@ -1275,9 +1378,9 @@ class SkincareRoutineCardsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pharma = context.pharma;
-    final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const amAccent = Color(0xFFF59E0B);
+    final amAccent = isDark ? const Color(0xFFFFC463) : const Color(0xFF925307);
+    final pmAccent = isDark ? const Color(0xFFC9B9FF) : const Color(0xFF62469B);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1304,7 +1407,7 @@ class SkincareRoutineCardsView extends StatelessWidget {
         // AM Routine Card
         Container(
           decoration: BoxDecoration(
-            color: cs.surfaceContainer,
+            color: isDark ? const Color(0xFF2E271D) : const Color(0xFFFFF6E3),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: amAccent.withValues(alpha: isDark ? 0.45 : 0.55),
@@ -1322,8 +1425,11 @@ class SkincareRoutineCardsView extends StatelessWidget {
                       color: amAccent.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.wb_sunny_rounded,
-                        color: amAccent, size: 22),
+                    child: Icon(
+                      Icons.wb_sunny_rounded,
+                      color: amAccent,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   const Text(
@@ -1366,11 +1472,9 @@ class SkincareRoutineCardsView extends StatelessWidget {
         // PM Routine Card
         Container(
           decoration: BoxDecoration(
-            color: cs.surfaceContainer,
+            color: isDark ? const Color(0xFF282332) : const Color(0xFFF4EFFF),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: pharma.mode3Primary.withValues(alpha: 0.5),
-            ),
+            border: Border.all(color: pmAccent.withValues(alpha: 0.5)),
           ),
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -1381,25 +1485,32 @@ class SkincareRoutineCardsView extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: pharma.mode3Primary.withValues(alpha: 0.18),
+                      color: pmAccent.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.nights_stay_rounded,
-                        color: pharma.mode3Primary, size: 22),
+                    child: Icon(
+                      Icons.nights_stay_rounded,
+                      color: pmAccent,
+                      size: 22,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
                       'PM Evening Routine',
-                      style:
-                          TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: pharma.mode3Primary.withValues(alpha: 0.16),
+                      color: pmAccent.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -1407,7 +1518,7 @@ class SkincareRoutineCardsView extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: pharma.mode3Primary,
+                        color: pmAccent,
                       ),
                     ),
                   ),
@@ -1418,19 +1529,19 @@ class SkincareRoutineCardsView extends StatelessWidget {
                 step: '1',
                 label: 'Cleanse',
                 value: routine.pmRoutine.step1Cleanse,
-                accent: pharma.mode3Primary,
+                accent: pmAccent,
               ),
               if (routine.pmRoutine.step2Schedule.isAlternating) ...[
                 _NightScheduleCard(
                   title: 'Night A (Evenings 1, 3, 5)',
                   actives: routine.pmRoutine.step2Schedule.nightA,
-                  accent: pharma.mode3Primary,
+                  accent: pmAccent,
                 ),
                 const SizedBox(height: 8),
                 _NightScheduleCard(
                   title: 'Night B (Evenings 2, 4, 6)',
                   actives: routine.pmRoutine.step2Schedule.nightB,
-                  accent: pharma.mode3Secondary,
+                  accent: pmAccent,
                 ),
                 const SizedBox(height: 10),
               ] else
@@ -1438,7 +1549,7 @@ class SkincareRoutineCardsView extends StatelessWidget {
                   step: '2',
                   label: 'Evening Actives',
                   actives: routine.pmRoutine.step2Schedule.nightA,
-                  accent: pharma.mode3Primary,
+                  accent: pmAccent,
                 ),
               if (routine.pmRoutine.step2Schedule.note.isNotEmpty) ...[
                 Text(
@@ -1455,7 +1566,7 @@ class SkincareRoutineCardsView extends StatelessWidget {
                 step: '3',
                 label: 'Moisturize',
                 value: routine.pmRoutine.step3Moisturize,
-                accent: pharma.mode3Primary,
+                accent: pmAccent,
                 isLast: true,
               ),
             ],
@@ -1474,7 +1585,8 @@ class SkincareRoutineCardsView extends StatelessWidget {
                       : Icons.bookmark_add_rounded,
                 ),
                 label: Text(
-                    isSaved ? 'Saved on Device' : 'Save Routine Locally'),
+                  isSaved ? 'Saved on Device' : 'Save Routine Locally',
+                ),
               ),
             ),
           if (onRemoveSaved != null) ...[
@@ -1542,8 +1654,10 @@ class _AlertStrip extends StatelessWidget {
           ...lines.map(
             (l) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text('• $l',
-                  style: const TextStyle(fontSize: 13, height: 1.35)),
+              child: Text(
+                '• $l',
+                style: const TextStyle(fontSize: 13, height: 1.35),
+              ),
             ),
           ),
         ],
@@ -1603,7 +1717,9 @@ class _StepRow extends StatelessWidget {
                 Text(
                   value,
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -1740,9 +1856,8 @@ class _NightScheduleCard extends StatelessWidget {
             runSpacing: 6,
             children: actives
                 .map(
-                  (a) => Chip(
-                    label: Text('${a.ingredient} (${a.concentration})'),
-                  ),
+                  (a) =>
+                      Chip(label: Text('${a.ingredient} (${a.concentration})')),
                 )
                 .toList(),
           ),

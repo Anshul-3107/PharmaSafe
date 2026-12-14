@@ -53,7 +53,7 @@ from dataset import (
 )
 from model import build_mode2_model, set_backbone_trainable
 
-PROJECT_ROOT = Path(r"D:\PharmaSafe")
+PROJECT_ROOT = THIS_DIR.parents[1]
 DEFAULT_MANIFEST = PROJECT_ROOT / "data" / "processed" / "mode2_manifest.csv"
 DEFAULT_LABEL_MAP = PROJECT_ROOT / "data" / "processed" / "mode2_label_map.json"
 DEFAULT_OUT_DIR = PROJECT_ROOT / "artifacts" / "mode2_convnext_tiny_v2"
@@ -325,6 +325,15 @@ def evaluate_predictions(
             "selective_accuracy": round(sel_acc, 4) if sel_acc is not None else None,
         }
 
+    healthy = class_names.index("healthy_skin")
+    accepted = max_probs >= 0.60
+    healthy_checks = {
+        "healthy_total": int((targets == healthy).sum()),
+        "healthy_called_burn": int(((targets == healthy) & (preds == class_names.index("burns")) & accepted).sum()),
+        "healthy_called_condition": int(((targets == healthy) & (preds != healthy) & accepted).sum()),
+        "condition_called_healthy": int(((targets != healthy) & (preds == healthy) & accepted).sum()),
+        "healthy_uncertain": int(((targets == healthy) & ~accepted).sum()),
+    }
     fst_metrics = {}
     if "fitzpatrick" in test_df.columns:
         for fst_val in sorted(x for x in test_df["fitzpatrick"].unique() if x):
@@ -344,6 +353,7 @@ def evaluate_predictions(
         "macro_f1": round(macro_f1, 4),
         "weighted_f1": round(weighted_f1, 4),
         "confidence_threshold_curve": threshold_curve,
+        "healthy_checks_at_0.60": healthy_checks,
         "fitzpatrick_breakdown": fst_metrics,
         "per_class_report": cls_report,
     }
@@ -367,10 +377,12 @@ def build_warmup_cosine_scheduler(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train PharmaSafe Mode 2 v2 ConvNeXt-Tiny classifier.")
-    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    parser = argparse.ArgumentParser(description="Train PharmaSafe Mode 2 ConvNeXt-Tiny classifier.")
+    parser.add_argument("--v3", action="store_true", help="Use the research manifest and isolated v3 outputs")
+    parser.add_argument("--check-only", action="store_true", help="Validate data and exit before model creation")
+    parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--label-map", type=Path, default=DEFAULT_LABEL_MAP)
-    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUT_DIR)
+    parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--img-size", type=int, default=320)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--grad-accum", type=int, default=2)
@@ -394,13 +406,22 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num-workers", type=int, default=4)
     parser.add_argument("--eval-only", action="store_true", help="Skip training and evaluate/export saved best checkpoint.")
     parser.add_argument("--seed", type=int, default=42)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.v3:
+        args.manifest = args.manifest or DEFAULT_MANIFEST.with_name("mode2_v3_manifest.csv")
+        args.output_dir = args.output_dir or DEFAULT_OUT_DIR.with_name("mode2_convnext_tiny_v3")
+        if args.output_dir.resolve() == DEFAULT_OUT_DIR.resolve():
+            parser.error("Choose a separate directory for v3")
+    else:
+        args.manifest = args.manifest or DEFAULT_MANIFEST
+        args.output_dir = args.output_dir or DEFAULT_OUT_DIR
+    return args
 
 
 def main() -> None:
     args = parse_args()
     seed_everything(args.seed)
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = device.type == "cuda"
@@ -409,7 +430,7 @@ def main() -> None:
 
     print(f"Device: {device}" + (f" ({torch.cuda.get_device_name(0)})" if use_amp else ""))
     print(
-        f"Config v2: img_size={args.img_size}, batch_size={args.batch_size}, grad_accum={args.grad_accum}, "
+        f"Config: img_size={args.img_size}, batch_size={args.batch_size}, grad_accum={args.grad_accum}, "
         f"epochs={args.epochs}, mix_prob={args.mix_prob}, ema_decay={args.ema_decay}, "
         f"stochastic_depth={args.stochastic_depth}, dropout={args.dropout}, tta={args.tta}"
     )
@@ -419,9 +440,32 @@ def main() -> None:
     class_names = [label_map["id_to_label"][str(i)] for i in range(num_classes)]
     print(f"Loaded Mode 2 splits -> train={len(train_df)}, val={len(val_df)}, test={len(test_df)}, classes={num_classes}")
 
+    if args.v3 or args.check_only:
+        frame = pd.concat([train_df, val_df, test_df])
+        if len(frame) != len(pd.read_csv(args.manifest)):
+            raise ValueError("Invalid split names")
+        for key in ("split_group_id", "md5", "dedup_cluster_id", "subject_id"):
+            known = frame[frame[key] != ""]
+            if known.groupby(key)["split"].nunique().gt(1).any():
+                raise ValueError(f"Cross-split leakage: {key}")
+        for part in (train_df, val_df, test_df):
+            if set(part.label) != set(class_names):
+                raise ValueError("Incomplete class coverage")
+        for row in frame.itertuples():
+            if label_map["label_to_id"][row.label] != row.label_id:
+                raise ValueError(row.image_path)
+            if not Path(row.image_path).is_file():
+                raise FileNotFoundError(row.image_path)
+        if args.check_only:
+            print("Manifest checks passed. No model created.")
+            return
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
     best_ckpt_path = args.output_dir / "best_mode2_convnext_tiny.pt"
     last_ckpt_path = args.output_dir / "last_mode2_convnext_tiny.pt"
 
+    if args.v3 and not args.eval_only and best_ckpt_path.exists():
+        raise FileExistsError("Existing v3 checkpoint. Use --output-dir for another run.")
     if args.eval_only and best_ckpt_path.exists():
         ckpt_meta = torch.load(best_ckpt_path, map_location="cpu", weights_only=False)
         args.img_size = int(ckpt_meta.get("img_size", args.img_size))
@@ -721,7 +765,7 @@ def main() -> None:
     with open(args.output_dir / "test_metrics.json", "w", encoding="utf-8") as f:
         json.dump(primary_metrics, f, indent=2)
 
-    print("\n=== Mode 2 v2 Test Set Summary ===")
+    print("\n=== Mode 2 Test Set Summary ===")
     if args.tta:
         print(
             f"[1-view] Acc={single_metrics['accuracy']:.4f} Top3={single_metrics['top3_accuracy']:.4f} "

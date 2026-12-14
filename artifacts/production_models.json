@@ -1,6 +1,6 @@
 {
   "mode2": {
-    "version": "v2",
+    "version": "v3",
     "architecture": "convnext_tiny",
     "num_classes": 17,
     "img_size": 320,
@@ -17,14 +17,14 @@
       ]
     },
     "tta_hflip": true,
-    "temperature": 0.9531,
-    "temperature_single_view": 0.9557,
+    "temperature": 0.9521,
+    "temperature_single_view": 0.9575,
     "uncertain_threshold": 0.6,
     "high_confidence_threshold": 0.7,
-    "torchscript_path": "artifacts/mode2_convnext_tiny_v2/best_mode2_convnext_tiny.torchscript.pt",
-    "checkpoint_path": "artifacts/mode2_convnext_tiny_v2/best_mode2_convnext_tiny.pt",
+    "torchscript_path": "artifacts/mode2_convnext_tiny_v3/best_mode2_convnext_tiny.torchscript.pt",
+    "checkpoint_path": "artifacts/mode2_convnext_tiny_v3/best_mode2_convnext_tiny.pt",
     "label_map_path": "data/processed/mode2_label_map.json",
-    "metrics_path": "artifacts/mode2_convnext_tiny_v2/test_metrics.json"
+    "metrics_path": "artifacts/mode2_convnext_tiny_v3/test_metrics.json"
   },
   "mode3": {
     "version": "v1",

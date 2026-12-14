@@ -24,7 +24,7 @@ def format_meta_tokens(chips: str | list[str] | None, body_part: str | None) -> 
         tokens.append(f"chip_{c}")
 
     bp = (body_part or "unspecified").strip().lower() or "unspecified"
-    tokens.append(f"body_{bp}")
+    tokens.extend(f"body_{part.strip()}" for part in bp.split(",") if part.strip())
     return " ".join(tokens)
 
 

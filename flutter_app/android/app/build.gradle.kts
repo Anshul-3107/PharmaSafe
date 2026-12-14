@@ -4,6 +4,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val signingVariables = listOf("STORE_FILE", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+val signingValues = signingVariables.associateWith { System.getenv("PHARMASAFE_$it") }
+val signingReady = signingValues.values.all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.pharmasafe.pharmasafe_app"
     compileSdk = flutter.compileSdkVersion
@@ -29,12 +33,26 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (signingReady) {
+            create("production") {
+                storeFile = file(signingValues.getValue("STORE_FILE")!!)
+                storePassword = signingValues["STORE_PASSWORD"]
+                keyAlias = signingValues["KEY_ALIAS"]
+                keyPassword = signingValues["KEY_PASSWORD"]
+            }
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("production")
         }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(signingReady) { "Configure PharmaSafe release signing variables. See backend/DEPLOYMENT.md" }
     }
 }
 

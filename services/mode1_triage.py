@@ -13,7 +13,9 @@ from typing import Any
 import joblib
 import numpy as np
 
-PROJECT_ROOT = Path(r"D:\PharmaSafe")
+from .integrity import verified_file
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -202,18 +204,13 @@ PRIMARY_CARE_GUIDANCE: dict[str, dict[str, Any]] = {
 class Mode1TriageEngine:
     def __init__(self, model_path: Path | None = None) -> None:
         resolved = model_path
-        if resolved is None and DEFAULT_REGISTRY.exists():
-            with open(DEFAULT_REGISTRY, encoding="utf-8") as f:
+        if resolved is None:
+            with verified_file(DEFAULT_REGISTRY) as f:
                 reg = json.load(f)
             if "mode1" in reg and "model_path" in reg["mode1"]:
                 resolved = PROJECT_ROOT / reg["mode1"]["model_path"]
         self.model_path = resolved or DEFAULT_MODE1_MODEL
-        if not self.model_path.exists():
-            raise FileNotFoundError(
-                f"Mode 1 trained model not found at {self.model_path}. Run train_mode1.py first."
-            )
-
-        bundle = joblib.load(self.model_path)
+        bundle = joblib.load(verified_file(self.model_path))
         self.pipeline = bundle["pipeline"]
         self.model_name = str(bundle.get("model_name", "mode1_linear"))
         self.class_names: list[str] = list(bundle["class_names"])
