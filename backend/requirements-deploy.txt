@@ -1,2 +1,4 @@
-# Additional server dependency for the existing PharmaSafe Python environment
-waitress==3.0.2
+# Install the matching CPU or CUDA wheel pair first. See DEPLOYMENT.md.
+-r runtime-versions.txt
+PyYAML==6.0.3
+packaging==26.3

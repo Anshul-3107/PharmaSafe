@@ -1,0 +1,7 @@
+# Offline experiment tools only. Use the existing PharmaSafe torch build.
+transformers>=4.57,<6
+huggingface-hub>=0.34
+safetensors>=0.5
+# Arrow 26 requires NumPy 2. Keep the existing model runtime compatible.
+numpy==1.26.4
+pyarrow>=25,<26

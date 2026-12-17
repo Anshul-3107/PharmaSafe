@@ -2,7 +2,7 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import partial
-from threading import BoundedSemaphore, Event
+from threading import BoundedSemaphore, Condition
 from time import monotonic
 
 import torch
@@ -39,14 +39,19 @@ class InferenceLane:
         try:
             # Admission precedes multipart parsing. Only detached inputs reach the worker.
             job = prepare()
-            started = Event()
+            admission = Condition()
+            started = expired = False
             now = monotonic()
             latest_start = now + self.queue_seconds
 
             def execute():
-                started.set()
-                if monotonic() >= latest_start:
-                    raise Busy
+                nonlocal started, expired
+                with admission:
+                    expired = expired or monotonic() >= latest_start
+                    started = not expired
+                    admission.notify()
+                    if expired:
+                        raise Busy
                 return job()
 
             future = self.executor.submit(execute)
@@ -56,8 +61,13 @@ class InferenceLane:
         # Never release capacity early on timeout: CUDA work cannot be killed safely.
         # Expired queued jobs retain their slot until dequeued and skip inference.
         future.add_done_callback(lambda _: self.slots.release())
-        if not started.wait(max(0, latest_start - monotonic())):
-            raise Busy
+        # Make rejection final even if the timed wait returns before the
+        # worker's clock reaches latest_start. Only one side can claim the job.
+        with admission:
+            admission.wait_for(lambda: started or expired, max(0, latest_start - monotonic()))
+            if not started:
+                expired = True
+                raise Busy
         done, _ = wait([future], timeout=max(0, now + self.total_seconds - monotonic()))
         if not done:
             raise DeadlineExceeded

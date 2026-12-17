@@ -71,12 +71,16 @@ git clone --branch security/pharmasafe-hardening https://github.com/Anshul-3107/
 cd PharmaSafe
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-python -m pip install django~=5.2.0 djangorestframework django-cors-headers pillow numpy pandas scipy scikit-learn joblib
+python -m pip install --no-deps -c backend/runtime-versions.txt torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r backend/requirements-deploy.txt
+python -m pip check
+python scripts/security_audit.py --installed
 python backend/manage.py migrate
 python backend/manage.py test triage.tests.AccountTests triage.test_inference triage.test_privacy triage.test_monitoring
 python backend/manage.py runserver 127.0.0.1:8000
 ```
+
+For an NVIDIA GPU with a CUDA 13.0 compatible driver, replace `/whl/cpu` with `/whl/cu130` during installation. Activate the project environment in each new terminal.
 
 Check the [local health endpoint](http://127.0.0.1:8000/api/v1/health/). This checks the service and model registry. **Full inference requires the trained files** listed in the [model registry][registry] and matching the [integrity hashes][hashes]. The [runtime inventory][runtime] records the evaluated Python versions for reproducibility.
 
@@ -98,7 +102,7 @@ Create a test account in the app. Use synthetic inputs for development. The USB 
 - **On the device** — History and saved routines use platform secure storage. Users can disable history or delete their saved records.
 - **During upload** — The app re-encodes image pixels and replaces the original filename. Photos are sent to the backend for analysis.
 - **On the server** — Account authentication, request quotas, bounded inference queues and model integrity checks protect the API.
-- **During development** — Automated checks cover authentication, privacy, inference limits and dependency advisories. The [initial scan][scan] flagged dependencies that need review before public deployment.
+- **During development** — Automated checks cover authentication, privacy, inference limits and dependency advisories. The [initial scan][scan] records findings from before the dependency upgrades. Run the installed audit above for current results.
 
 **Engineering guides** &nbsp; [Deployment][deploy] · [Security operations][security] · [API routes][routes] · [Training code][training]
 

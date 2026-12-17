@@ -1,5 +1,6 @@
 # Python / Django / ML
 __pycache__/
+.venv/
 *.py[cod]
 *.sqlite3
 .env
@@ -15,6 +16,7 @@ Thumbs.db
 
 # Large datasets & trained binary weights
 datasets/
+data/processed/mode1_reviewed*.csv
 artifacts/**/*.pt
 artifacts/**/*.joblib
 

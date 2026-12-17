@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models/triage_models.dart';
+import '../models/symptom_questions.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pharma_widgets.dart';
@@ -20,7 +21,8 @@ class _Mode1ScreenState extends State<Mode1Screen> {
   final _bodyParts = <String>{};
   String get _bodyPart =>
       _bodyParts.isEmpty ? 'unspecified' : _bodyParts.join(', ');
-  double? _durationDays = 3;
+  double? _durationDays;
+  int _revision = 0;
   bool _pregnantOrNursing = false;
   bool _loading = false;
   String? _error;
@@ -30,6 +32,8 @@ class _Mode1ScreenState extends State<Mode1Screen> {
     'itchy',
     'intense_night_itch',
     'redness',
+    'raised_patch',
+    'discolored_patch',
     'ring_border',
     'scaly_flaky',
     'thick_scaly_plaque',
@@ -70,6 +74,116 @@ class _Mode1ScreenState extends State<Mode1Screen> {
     super.dispose();
   }
 
+  void _edit(VoidCallback change) {
+    setState(() {
+      change();
+      _revision++;
+      _result = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _review(
+    List<SymptomQuestion> questions,
+    Map<String, SymptomChip> catalog,
+  ) async {
+    FocusScope.of(context).unfocus();
+    final draft = {..._selectedChips};
+    final answers = await showModalBottomSheet<Set<String>>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (context, update) {
+          return SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .8,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'A few more details',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Select only what you’ve noticed. Leave anything you’re unsure about blank.',
+                            ),
+                            for (final question in questions) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                question.title,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  for (final id in question.options)
+                                    if (catalog.containsKey(id))
+                                      FilterChip(
+                                        key: ValueKey('detail-$id'),
+                                        label: Text(catalog[id]!.label),
+                                        selected: draft.contains(id),
+                                        onSelected:
+                                            draft.length >= 30 &&
+                                                !draft.contains(id)
+                                            ? null
+                                            : (value) {
+                                                update(
+                                                  () => value
+                                                      ? draft.add(id)
+                                                      : draft.remove(id),
+                                                );
+                                              },
+                                      ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (draft.length >= 30)
+                      const Text('You can select up to 30 symptoms.'),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(sheet, draft),
+                      child: const Text('Apply details'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(sheet),
+                      child: const Text('Cancel'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (!mounted || answers == null) return;
+    _edit(
+      () => _selectedChips
+        ..clear()
+        ..addAll(answers),
+    );
+  }
+
   Future<void> _analyze() async {
     if (_selectedChips.isEmpty && _textCtrl.text.trim().isEmpty) {
       setState(() {
@@ -78,6 +192,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
       return;
     }
 
+    final revision = _revision;
     setState(() {
       _loading = true;
       _error = null;
@@ -94,7 +209,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
         reportedRedFlags: _selectedRedFlags.toList(),
         pregnantOrNursing: _pregnantOrNursing,
       );
-      if (!mounted) return;
+      if (!mounted || revision != _revision) return;
       setState(() => _result = resp);
 
       await state.addHistoryRecord(
@@ -123,7 +238,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
         ),
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || revision != _revision) return;
       setState(() => _error = e.toString());
     } finally {
       client.dispose();
@@ -151,7 +266,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
     context.read<AppState>().clearPendingFusion();
     setState(() {
       _scan++;
-      _durationDays = 3;
+      _durationDays = null;
       _bodyParts.clear();
       _selectedChips.clear();
       _selectedRedFlags.clear();
@@ -170,6 +285,12 @@ class _Mode1ScreenState extends State<Mode1Screen> {
     final cs = Theme.of(context).colorScheme;
 
     final chipMap = {for (final c in catalog.symptomChips) c.id: c};
+    final questions = _selectedRedFlags.isEmpty
+        ? symptomQuestions(
+            _textCtrl.text,
+            _selectedChips,
+          ).where((q) => q.options.any(chipMap.containsKey)).toList()
+        : <SymptomQuestion>[];
     List<SymptomChip> filterGroup(Set<String> ids) =>
         ids.where(chipMap.containsKey).map((id) => chipMap[id]!).toList();
 
@@ -276,7 +397,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                         selectedColor: pharma.mode1Primary.withValues(
                           alpha: 0.22,
                         ),
-                        onSelected: (v) => setState(
+                        onSelected: (v) => _edit(
                           () => v
                               ? _bodyParts.add(part)
                               : _bodyParts.remove(part),
@@ -311,8 +432,9 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                             selectedColor: pharma.mode1Primary.withValues(
                               alpha: 0.22,
                             ),
-                            onSelected: (_) =>
-                                setState(() => _durationDays = opt.$2),
+                            onSelected: (value) => _edit(
+                              () => _durationDays = value ? opt.$2 : null,
+                            ),
                           );
                         }).toList(),
                   ),
@@ -331,7 +453,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                       style: TextStyle(fontSize: 12.5, color: pharma.textMuted),
                     ),
                     value: _pregnantOrNursing,
-                    onChanged: (v) => setState(() => _pregnantOrNursing = v),
+                    onChanged: (v) => _edit(() => _pregnantOrNursing = v),
                   ),
                 ],
               ),
@@ -373,7 +495,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                       selectedColor: pharma.emergency.withValues(alpha: 0.22),
                       checkmarkColor: pharma.emergency,
                       onSelected: (v) {
-                        setState(() {
+                        _edit(() {
                           if (v) {
                             _selectedRedFlags.add(flag);
                           } else {
@@ -392,6 +514,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
           // Optional Text Box
           TextField(
             controller: _textCtrl,
+            onChanged: (_) => _edit(() {}),
             maxLines: 2,
             decoration: const InputDecoration(
               labelText: 'Anything else to mention? (Optional)',
@@ -400,6 +523,15 @@ class _Mode1ScreenState extends State<Mode1Screen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          if (questions.isNotEmpty) ...[
+            OutlinedButton.icon(
+              onPressed: _loading ? null : () => _review(questions, chipMap),
+              icon: const Icon(Icons.checklist_rounded),
+              label: const Text('Review related symptoms (optional)'),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           if (_error != null) ...[
             Container(
@@ -490,7 +622,13 @@ class _Mode1ScreenState extends State<Mode1Screen> {
   }
 
   void _toggleChip(String id) {
-    setState(() {
+    if (_selectedChips.length >= 30 && !_selectedChips.contains(id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You can select up to 30 symptoms.')),
+      );
+      return;
+    }
+    _edit(() {
       if (_selectedChips.contains(id)) {
         _selectedChips.remove(id);
       } else {

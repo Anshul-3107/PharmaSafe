@@ -1,0 +1,249 @@
+{
+  "screening": {
+    "accepted": {
+      "psoriasis": 37,
+      "common cold": 31,
+      "impetigo": 30,
+      "chicken pox": 30,
+      "migraine": 19
+    },
+    "excluded": {
+      "insufficient_context": 25,
+      "possible_duplicate": 11,
+      "diagnosis_in_text": 8
+    },
+    "reserved": 50
+  },
+  "validation": {
+    "extended_lr": {
+      "original": {
+        "samples": 580,
+        "accuracy": 0.72759,
+        "macro_f1": 0.75462,
+        "log_loss": 0.88302
+      },
+      "unseen_text": {
+        "samples": 212,
+        "accuracy": 0.62264,
+        "macro_f1": 0.70223,
+        "log_loss": 1.41445
+      },
+      "typed_only": {
+        "samples": 298,
+        "accuracy": 0.57718,
+        "macro_f1": 0.62599,
+        "log_loss": 1.18268
+      },
+      "chips_only": {
+        "samples": 531,
+        "accuracy": 0.68738,
+        "macro_f1": 0.78065,
+        "log_loss": 1.00995
+      },
+      "curated_without_chips": {
+        "samples": 44,
+        "accuracy": 0.52273,
+        "macro_f1": 0.46764,
+        "log_loss": 1.62686
+      },
+      "curated_with_chips": {
+        "samples": 44,
+        "accuracy": 0.93182,
+        "macro_f1": 0.91515,
+        "log_loss": 0.33878
+      }
+    },
+    "hybrid_lsa": {
+      "original": {
+        "samples": 580,
+        "accuracy": 0.72931,
+        "macro_f1": 0.7544,
+        "log_loss": 0.8835
+      },
+      "unseen_text": {
+        "samples": 212,
+        "accuracy": 0.61321,
+        "macro_f1": 0.69511,
+        "log_loss": 1.41624
+      },
+      "typed_only": {
+        "samples": 298,
+        "accuracy": 0.58389,
+        "macro_f1": 0.6401,
+        "log_loss": 1.20298
+      },
+      "chips_only": {
+        "samples": 531,
+        "accuracy": 0.63842,
+        "macro_f1": 0.78417,
+        "log_loss": 1.01061
+      },
+      "curated_without_chips": {
+        "samples": 44,
+        "accuracy": 0.47727,
+        "macro_f1": 0.44545,
+        "log_loss": 1.81267
+      },
+      "curated_with_chips": {
+        "samples": 44,
+        "accuracy": 0.93182,
+        "macro_f1": 0.91515,
+        "log_loss": 0.34548
+      }
+    }
+  },
+  "winner": "hybrid_lsa",
+  "temperature": 1.2641331359169006,
+  "test": {
+    "v1": {
+      "original": {
+        "samples": 599,
+        "accuracy": 0.68614,
+        "macro_f1": 0.63808,
+        "log_loss": 1.021,
+        "top3_accuracy": 0.8748
+      },
+      "unseen_text": {
+        "samples": 226,
+        "accuracy": 0.54867,
+        "macro_f1": 0.59552,
+        "log_loss": 1.50768
+      },
+      "typed_only": {
+        "samples": 320,
+        "accuracy": 0.45,
+        "macro_f1": 0.21993,
+        "log_loss": 1.67182
+      },
+      "chips_only": {
+        "samples": 555,
+        "accuracy": 0.65045,
+        "macro_f1": 0.67209,
+        "log_loss": 1.14114
+      },
+      "curated_without_chips": {
+        "samples": 44,
+        "accuracy": 0.20455,
+        "macro_f1": 0.14719,
+        "log_loss": 3.02761
+      },
+      "curated_with_chips": {
+        "samples": 44,
+        "accuracy": 1.0,
+        "macro_f1": 1.0,
+        "log_loss": 0.20863
+      },
+      "high_confidence": {
+        "count": 365,
+        "wrong": 55,
+        "accuracy": 0.8493150684931507
+      },
+      "gretel_five_classes": {
+        "samples": 50,
+        "accuracy": 0.12,
+        "macro_f1": 0.07895,
+        "log_loss": 3.1429
+      }
+    },
+    "v2": {
+      "original": {
+        "samples": 599,
+        "accuracy": 0.70952,
+        "macro_f1": 0.71532,
+        "log_loss": 1.03969,
+        "top3_accuracy": 0.9182
+      },
+      "unseen_text": {
+        "samples": 226,
+        "accuracy": 0.60177,
+        "macro_f1": 0.68207,
+        "log_loss": 1.43127
+      },
+      "typed_only": {
+        "samples": 320,
+        "accuracy": 0.5625,
+        "macro_f1": 0.65814,
+        "log_loss": 1.35725
+      },
+      "chips_only": {
+        "samples": 555,
+        "accuracy": 0.64685,
+        "macro_f1": 0.6919,
+        "log_loss": 1.0895
+      },
+      "curated_without_chips": {
+        "samples": 44,
+        "accuracy": 0.52273,
+        "macro_f1": 0.52424,
+        "log_loss": 1.6518
+      },
+      "curated_with_chips": {
+        "samples": 44,
+        "accuracy": 0.93182,
+        "macro_f1": 0.91515,
+        "log_loss": 0.191
+      },
+      "high_confidence": {
+        "count": 434,
+        "wrong": 86,
+        "accuracy": 0.8018433179723502
+      },
+      "gretel_five_classes": {
+        "samples": 50,
+        "accuracy": 0.42,
+        "macro_f1": 0.1917,
+        "log_loss": 2.03121
+      }
+    },
+    "v3": {
+      "original": {
+        "samples": 599,
+        "accuracy": 0.71285,
+        "macro_f1": 0.72192,
+        "log_loss": 0.95994,
+        "top3_accuracy": 0.9065
+      },
+      "unseen_text": {
+        "samples": 226,
+        "accuracy": 0.61062,
+        "macro_f1": 0.68425,
+        "log_loss": 1.31935
+      },
+      "typed_only": {
+        "samples": 320,
+        "accuracy": 0.55937,
+        "macro_f1": 0.62212,
+        "log_loss": 1.39661
+      },
+      "chips_only": {
+        "samples": 555,
+        "accuracy": 0.63423,
+        "macro_f1": 0.69771,
+        "log_loss": 1.17596
+      },
+      "curated_without_chips": {
+        "samples": 44,
+        "accuracy": 0.52273,
+        "macro_f1": 0.48182,
+        "log_loss": 1.92911
+      },
+      "curated_with_chips": {
+        "samples": 44,
+        "accuracy": 0.95455,
+        "macro_f1": 0.93939,
+        "log_loss": 0.26945
+      },
+      "high_confidence": {
+        "count": 356,
+        "wrong": 58,
+        "accuracy": 0.8370786516853932
+      },
+      "gretel_five_classes": {
+        "samples": 50,
+        "accuracy": 0.98,
+        "macro_f1": 0.97995,
+        "log_loss": 0.59053
+      }
+    }
+  }
+}

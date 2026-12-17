@@ -35,6 +35,8 @@ SYMPTOM_CHIP_CATALOG = [
     {"id": "itchy", "label": "Itchy"},
     {"id": "intense_night_itch", "label": "Intense Night Itching"},
     {"id": "redness", "label": "Redness / Inflammation"},
+    {"id": "raised_patch", "label": "Raised / Thickened Patch"},
+    {"id": "discolored_patch", "label": "Patch of Changed Skin Color"},
     {"id": "ring_border", "label": "Ring-Shaped / Raised Edge"},
     {"id": "scaly_flaky", "label": "Scaly / Flaky"},
     {"id": "thick_scaly_plaque", "label": "Thick Scaly Plaque"},

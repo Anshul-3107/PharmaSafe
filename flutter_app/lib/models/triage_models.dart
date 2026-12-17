@@ -117,6 +117,8 @@ class CatalogResponse {
       SymptomChip(id: 'itchy', label: 'Itchy'),
       SymptomChip(id: 'intense_night_itch', label: 'Intense Night Itching'),
       SymptomChip(id: 'redness', label: 'Redness / Inflammation'),
+      SymptomChip(id: 'raised_patch', label: 'Raised / Thickened Patch'),
+      SymptomChip(id: 'discolored_patch', label: 'Patch of Changed Skin Color'),
       SymptomChip(id: 'ring_border', label: 'Ring-Shaped / Raised Edge'),
       SymptomChip(id: 'scaly_flaky', label: 'Scaly / Flaky'),
       SymptomChip(id: 'thick_scaly_plaque', label: 'Thick Scaly Plaque'),

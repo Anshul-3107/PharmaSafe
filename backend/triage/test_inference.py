@@ -11,6 +11,24 @@ from .views import FusionAnalyzeView, Mode1TriageView, Mode2AnalyzeView, Mode3An
 
 
 class InferenceTests(SimpleTestCase):
+    def test_queue_rejection_is_final_even_if_clock_is_before_deadline(self):
+        lane = InferenceLane("early-wakeup", waiting=1, queue_seconds=.01, total_seconds=1)
+        release = Event()
+        skipped = Mock()
+        try:
+            lane.executor.submit(release.wait, 5)
+            # Let the real timed wait expire while the worker still sees time left.
+            with patch("triage.inference.monotonic", return_value=1):
+                with self.assertRaises(Busy):
+                    lane.run(lambda: skipped)
+                release.set()
+                lane.executor.submit(lambda: None).result(timeout=2)
+            skipped.assert_not_called()
+            self.assertEqual(lane.run(lambda: lambda: 42), 42)
+        finally:
+            release.set()
+            lane.executor.shutdown()
+
     def test_timeout_does_not_free_running_slot_or_run_expired_jobs(self):
         lane = InferenceLane("test", waiting=1, queue_seconds=.1, total_seconds=.2)
         release = Event()
