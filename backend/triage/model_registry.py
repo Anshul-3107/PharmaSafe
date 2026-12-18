@@ -13,13 +13,15 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from PIL import Image
-from services.integrity import verified_file
+from services.integrity import IntegrityError, verified_file
 
 from services import Mode1TriageEngine, Mode2Predictor, Mode3Predictor, fuse_mode1_and_mode2
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 REGISTRY_PATH = PROJECT_ROOT / "artifacts" / "production_models.json"
+V4_PATH = PROJECT_ROOT / "artifacts/mode1_symptom_triage_v4/best_mode1_triage.joblib"
 
 _vision_init_lock = threading.Lock()
 _mode1_lock = threading.Lock()
@@ -31,9 +33,47 @@ _mode2_predictor: Mode2Predictor | None = None
 _mode3_predictor: Mode3Predictor | None = None
 
 
-def get_production_manifest() -> dict[str, Any]:
+def use_v4() -> bool:
+    return settings.ENVIRONMENT == "development" and settings.MODE1_VERSION == "v4"
+
+
+def use_mode2_v4() -> bool:
+    return settings.ENVIRONMENT == "development" and settings.MODE2_VERSION == "v4"
+
+
+def get_active_manifest() -> dict[str, Any]:
     with verified_file(REGISTRY_PATH) as f:
-        return json.load(f)
+        manifest = json.load(f)
+    if use_v4():
+        manifest["mode1"].update(
+            version="v4", architecture="minilm_x1",
+            model_path=V4_PATH.relative_to(PROJECT_ROOT).as_posix(),
+            metrics_path="artifacts/mode1_symptom_triage_v4/test_metrics.json",
+        )
+    if use_mode2_v4():
+        manifest["mode2"].update(version="v4", metrics_path="artifacts/mode2_convnext_tiny_v4/comparison.json")
+    return manifest
+
+
+def _build_mode1() -> Mode1TriageEngine:
+    if not use_v4():
+        return Mode1TriageEngine()
+    try:
+        engine = Mode1TriageEngine(model_path=V4_PATH)
+        from ml.mode1.semantic import load_encoder
+
+        # The pinned classifier carries the expected MiniLM fingerprint.
+        features = engine.pipeline.model.named_steps["features"]
+        semantic = dict(features.transformer_list)["semantic"]
+        labels = json.load(verified_file(PROJECT_ROOT / "data/processed/mode1_label_map.json"))
+        expected = [labels["id_to_label"][str(i)] for i in range(labels["num_classes"])]
+        if (engine.model_name != "minilm_x1" or semantic.name != "minilm"
+                or engine.class_names != expected):
+            raise IntegrityError("Invalid V4 model configuration")
+        load_encoder(semantic.name, semantic.expected)
+        return engine
+    except (ImportError, OSError, ValueError) as exc:
+        raise IntegrityError("V4 dependencies or encoder unavailable") from exc
 
 
 def get_mode1_engine() -> Mode1TriageEngine:
@@ -41,7 +81,7 @@ def get_mode1_engine() -> Mode1TriageEngine:
     if _mode1_engine is None:
         with _mode1_lock:
             if _mode1_engine is None:
-                _mode1_engine = Mode1TriageEngine()
+                _mode1_engine = _build_mode1()
     return _mode1_engine
 
 
@@ -50,7 +90,9 @@ def get_mode2_predictor() -> Mode2Predictor:
     if _mode2_predictor is None:
         with _vision_init_lock:
             if _mode2_predictor is None:
-                _mode2_predictor = Mode2Predictor(registry_path=REGISTRY_PATH, enable_gradcam=True)
+                _mode2_predictor = Mode2Predictor(
+                    registry_path=REGISTRY_PATH, enable_gradcam=True, use_v4=use_mode2_v4()
+                )
     return _mode2_predictor
 
 
@@ -66,7 +108,7 @@ def get_mode3_predictor() -> Mode3Predictor:
 def run_mode1_triage(**kwargs: Any) -> dict[str, Any]:
     engine = get_mode1_engine()
     with _mode1_lock:
-        return engine.predict(**kwargs)
+        return {**engine.predict(**kwargs), "model_version": "v4" if use_v4() else "v1"}
 
 
 def run_mode2_analysis(image: Image.Image, **kwargs: Any) -> dict[str, Any]:

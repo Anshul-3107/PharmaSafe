@@ -14,7 +14,7 @@
 **PharmaSafe** is a mobile health prototype for checking symptoms, exploring skin and wound photos, and building skincare routines. Users can start with a description, answer optional follow-up questions and carry those details into a photo scan. A heatmap shows which parts of the image influenced the prediction.
 
 > [!NOTE]
-> This guide covers the [development branch](https://github.com/Anshul-3107/PharmaSafe/tree/security/pharmasafe-hardening). The default branch contains an earlier app version. The app still uses **V1 for symptoms**. **V4 is an offline experiment**. PharmaSafe has not been clinically validated and cannot diagnose or rule out a condition.
+> This guide covers the [development branch](https://github.com/Anshul-3107/PharmaSafe/tree/security/pharmasafe-hardening). Local development uses **V4** when its classifier is present. Production uses **V1** for symptoms. PharmaSafe has not been clinically validated and cannot diagnose or rule out a condition.
 
 ## Inside the app
 
@@ -67,10 +67,10 @@ How much does the classifier depend on users selecting symptom chips? On the **3
 
 | Version | Approach | Top-1 | Top-3 | Macro F1 | Text only |
 | --- | --- | ---: | ---: | ---: | ---: |
-| V1 · active | TF-IDF and logistic regression | 68.61% | 87.48% | 0.6381 | 45.00% |
+| V1 · production | TF-IDF and logistic regression | 68.61% | 87.48% | 0.6381 | 45.00% |
 | [V2][v2] | Training with missing inputs | 70.95% | 91.82% | 0.7153 | 56.25% |
 | [V3][v3] | Latent semantic analysis and temperature scaling | 71.29% | 90.65% | 0.7219 | 55.94% |
-| [V4][v4] | MiniLM embeddings, TF-IDF and structured inputs | **71.62%** | **92.49%** | **0.7484** | **57.50%** |
+| [V4][v4] · development | MiniLM embeddings, TF-IDF and structured inputs | **71.62%** | **92.49%** | **0.7484** | **57.50%** |
 
 The [V4 experiment][experiment] compared two feature weights each for [MiniLM][mini] and [PubMedBERT][pubmed]. MiniLM won on validation. Top-3 accuracy counts cases where the reference label appeared anywhere in the first three suggestions.
 
@@ -85,6 +85,22 @@ The [V4 experiment][experiment] compared two feature weights each for [MiniLM][m
 - The reports are available without downloading any weights. Replaying the full comparison requires the local V1–V3 model files, Gretel splits and V4 assets. The repository excludes trained weights.
 
 </details>
+
+### Skin & Wound V4 experiment
+
+Production stays on V3. Development selects V4 when the local candidate exists. Set `$env:PHARMASAFE_DEV_MODE2="v3"` before starting Django to revert. V4 always uses both image orientations and requires a matching SHA-256 pin in `services/model_hashes.json`. A changed candidate fails verification until reviewed.
+
+Rebuilding the candidate needs the original V3 images, split manifest and verified checkpoint. From the project root in the activated environment, run the check, download [Imagenette](https://github.com/fastai/imagenette) once, then train and compare.
+
+```powershell
+python -m ml.mode2.train_v4 --check-only
+python -c "from torchvision.datasets import Imagenette; Imagenette('datasets/mode2_ood', size='320px', download=True)"
+python -m ml.mode2.train_v4 --batch-size 8
+```
+
+Two logistic classifiers use frozen V3 features to score image relevance and healthy skin. Validation determines the rejection threshold, healthy score adjustment and temperature. A zero blend weight preserves the V3 class ranking. The three held-out object categories are unseen by the new classifiers and may have appeared during backbone pretraining.
+
+Review `artifacts/mode2_convnext_tiny_v4/comparison.json` before considering deployment. Classifier metrics cover all test photos of skin. Pipeline metrics include image quality checks and count rejections as unsuccessful predictions. Object counts measure how often unrelated samples get through. Imagenette provides a limited stress test. Real user photos and independent validation are still needed.
 
 ## Run locally
 
@@ -111,6 +127,8 @@ python backend/manage.py runserver 127.0.0.1:8000
 For an NVIDIA GPU with a CUDA 13.0 compatible driver, replace `/whl/cpu` with `/whl/cu130` during installation. Activate the project environment in each new terminal.
 
 Check the [local health endpoint](http://127.0.0.1:8000/api/v1/health/). This checks the service and model registry. **Full inference requires the trained files** listed in the [model registry][registry] and matching the [integrity hashes][hashes]. The [runtime inventory][runtime] records the evaluated Python versions for reproducibility.
+
+For local V4 testing, the server needs the pinned V4 classifier, the packages in `ml/mode1/requirements-v4.txt` and the matching MiniLM files in `datasets/mode1_v4/minilm`. The development server verifies and warms up V4 at startup. Check `registered_versions.mode1` on the health endpoint. To use V1 instead, set `$env:PHARMASAFE_DEV_MODE1='v1'` in PowerShell before starting the server. Clear the override with `Remove-Item Env:PHARMASAFE_DEV_MODE1` and restart to restore automatic selection.
 
 ### 2. Launch the Android app
 

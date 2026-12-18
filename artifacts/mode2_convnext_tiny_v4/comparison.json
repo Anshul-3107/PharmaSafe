@@ -1,0 +1,94 @@
+{
+  "threshold": -1.1789688361303838,
+  "weight": 0.5,
+  "bias": -0.5,
+  "temperature": 0.976333867145612,
+  "v3": {
+    "classifier": {
+      "total": 1497,
+      "rejected": 0,
+      "correct_fraction": 0.8263193052772211,
+      "healthy_total": 173,
+      "healthy_correct": 157,
+      "healthy_recall": 0.9075144508670521,
+      "healthy_precision": 0.98125,
+      "healthy_as_burn": 9,
+      "healthy_as_wound": 0,
+      "false_healthy": 3,
+      "injury_as_healthy": 1,
+      "injury_rejected": 0,
+      "confident_errors": 131,
+      "accepted_nll": 0.6398180723190308
+    },
+    "pipeline": {
+      "total": 1497,
+      "rejected": 110,
+      "correct_fraction": 0.7628590514362057,
+      "healthy_total": 173,
+      "healthy_correct": 126,
+      "healthy_recall": 0.7283236994219653,
+      "healthy_precision": 0.9767441860465116,
+      "healthy_as_burn": 9,
+      "healthy_as_wound": 0,
+      "false_healthy": 3,
+      "injury_as_healthy": 1,
+      "injury_rejected": 7,
+      "confident_errors": 123,
+      "accepted_nll": 0.6560125350952148
+    },
+    "seen": {
+      "objects": 1050,
+      "accepted": 1008,
+      "called_healthy": 7
+    },
+    "held_out": {
+      "objects": 450,
+      "accepted": 419,
+      "called_healthy": 10
+    }
+  },
+  "v4": {
+    "classifier": {
+      "total": 1497,
+      "rejected": 0,
+      "correct_fraction": 0.8289913159652639,
+      "healthy_total": 173,
+      "healthy_correct": 162,
+      "healthy_recall": 0.9364161849710982,
+      "healthy_precision": 0.9759036144578314,
+      "healthy_as_burn": 6,
+      "healthy_as_wound": 0,
+      "false_healthy": 4,
+      "injury_as_healthy": 1,
+      "injury_rejected": 0,
+      "confident_errors": 128,
+      "accepted_nll": 0.6269119381904602
+    },
+    "pipeline": {
+      "total": 1497,
+      "rejected": 113,
+      "correct_fraction": 0.7648630594522378,
+      "healthy_total": 173,
+      "healthy_correct": 130,
+      "healthy_recall": 0.7514450867052023,
+      "healthy_precision": 0.9774436090225563,
+      "healthy_as_burn": 6,
+      "healthy_as_wound": 0,
+      "false_healthy": 3,
+      "injury_as_healthy": 1,
+      "injury_rejected": 7,
+      "confident_errors": 120,
+      "accepted_nll": 0.6400567293167114
+    },
+    "seen": {
+      "objects": 1050,
+      "accepted": 11,
+      "called_healthy": 1
+    },
+    "held_out": {
+      "objects": 450,
+      "accepted": 79,
+      "called_healthy": 3
+    }
+  }
+}

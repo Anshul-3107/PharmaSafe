@@ -36,6 +36,25 @@ else:
     if _env_bool("PHARMASAFE_BEHIND_PROXY", False):
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Development can opt back into V1. Production always follows the pinned registry.
+MODE1_VERSION = "v1"
+if ENVIRONMENT == "development":
+    candidate = PROJECT_ROOT / "artifacts/mode1_symptom_triage_v4/best_mode1_triage.joblib"
+    MODE1_VERSION = os.environ.get(
+        "PHARMASAFE_DEV_MODE1", "v4" if candidate.is_file() else "v1"
+    ).strip().lower()
+    if MODE1_VERSION not in {"v1", "v4"}:
+        raise ImproperlyConfigured("PHARMASAFE_DEV_MODE1 must be v1 or v4.")
+
+MODE2_VERSION = "v3"
+if ENVIRONMENT == "development":
+    mode2_candidate = PROJECT_ROOT / "artifacts/mode2_convnext_tiny_v4/candidate.json"
+    MODE2_VERSION = os.environ.get(
+        "PHARMASAFE_DEV_MODE2", "v4" if mode2_candidate.is_file() else "v3"
+    ).strip().lower()
+    if MODE2_VERSION not in {"v3", "v4"}:
+        raise ImproperlyConfigured("PHARMASAFE_DEV_MODE2 must be v3 or v4.")
+
 # Optional API key check (when set, all inference endpoints require X-API-Key header)
 PHARMASAFE_API_KEY = os.environ.get("PHARMASAFE_API_KEY", "").strip()
 

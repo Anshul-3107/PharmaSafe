@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import secrets
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.utils import timezone
@@ -67,6 +68,9 @@ class PharmaSafeAPITests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         body = res.json()
+        self.assertEqual(body["model_version"], settings.MODE1_VERSION)
+        if settings.MODE1_VERSION == "v4":
+            self.assertEqual(body["model_architecture"], "minilm_x1")
         self.assertEqual(body["top1"]["label"], "fungal_ringworm")
         self.assertEqual(body["recommended_next_mode"], "mode2_photo_scan")
 
@@ -110,6 +114,25 @@ class PharmaSafeAPITests(APITestCase):
         self.assertEqual(len(body["top3_differential"]), 3)
         self.assertTrue(body["triage"]["urgency_escalated"])
         self.assertTrue(len(body["gradcam_overlay_png_base64"]) > 100)
+
+    def test_mode2_v4_object_rejection_preserves_red_flags(self):
+        sample = PROJECT_ROOT / "datasets/mode2_ood/imagenette2-320/val/n03425413/ILSVRC2012_val_00000732.JPEG"
+        if settings.MODE2_VERSION != "v4" or not sample.exists():
+            self.skipTest("Requires local V4 and Imagenette")
+        response = self.client.post("/api/v1/mode2/analyze/", data={
+            "image": _upload_image_bytes(str(sample)),
+            "use_tta": "false",
+            "reported_red_flags": json.dumps(["high_fever"]),
+        }, format="multipart")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["model_version"], "v4")
+        self.assertEqual(body["status"], "retake_required")
+        self.assertIn("skin photo", " ".join(body["quality"]["blocking_reasons"]))
+        self.assertIsNone(body["top1"])
+        self.assertEqual(body["top3_differential"], [])
+        self.assertIsNone(body["gradcam_overlay_png_base64"])
+        self.assertTrue(body["triage"]["urgency_escalated"])
 
     def test_mode3_analyze_real_image(self):
         m3_df = pd.read_csv(PROJECT_ROOT / "data" / "processed" / "mode3_manifest.csv")
@@ -157,6 +180,7 @@ class PharmaSafeAPITests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         body = res.json()
         self.assertEqual(body["mode"], "fusion_mode1_mode2")
+        self.assertEqual(body["mode1"]["model_version"], settings.MODE1_VERSION)
         self.assertIsNotNone(body["fusion"])
         self.assertEqual(len(body["fusion"]["fused_top3"]), 3)
 

@@ -1,5 +1,7 @@
 {
+  "artifacts/mode2_convnext_tiny_v4/candidate.json": "8ea9857d5ad0a0a9d168c4c00f1a90791462fb569219436e8fa2faff21317952",
   "artifacts/mode1_symptom_triage/best_mode1_triage.joblib": "b090d35dd10cc133ac62f2f3ee556caec11d22d1f55b63424bd924e5b7608a2d",
+  "artifacts/mode1_symptom_triage_v4/best_mode1_triage.joblib": "c585094d0de3a3c4fd1c38edd4b19ab54a80085a0897fd7110505d764b3afd20",
   "artifacts/mode2_convnext_tiny_v2/best_mode2_convnext_tiny.pt": "de228fc262d90b13691bd202b2a23027ae17a1aab209e08cbbc03aabde82698d",
   "artifacts/mode2_convnext_tiny_v2/best_mode2_convnext_tiny.torchscript.pt": "740cccd284a22ad0aab479bd9afa3562e7b37dbb9aaf5a6e0d8c6a4ce87aa2fa",
   "artifacts/mode2_convnext_tiny_v3/best_mode2_convnext_tiny.pt": "4fda6e1d94252222ceeead885145e67f704c28c42bbb0638b5dcd8f59d57b518",

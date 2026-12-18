@@ -2,15 +2,51 @@ from threading import Event
 from unittest.mock import Mock, patch
 
 import torch
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APIClient
 
 from services.integrity import IntegrityError, ROOT, verified_file
 from .inference import Busy, DeadlineExceeded, InferenceLane, text, vision
+from . import model_registry
 from .views import FusionAnalyzeView, Mode1TriageView, Mode2AnalyzeView, Mode3AnalyzeView
 
 
 class InferenceTests(SimpleTestCase):
+    @override_settings(ENVIRONMENT="production", MODE2_VERSION="v4")
+    def test_mode2_production_stays_on_v3(self):
+        self.assertFalse(model_registry.use_mode2_v4())
+        self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v3")
+
+    @override_settings(ENVIRONMENT="development", MODE2_VERSION="v3")
+    def test_mode2_explicit_rollback(self):
+        self.assertFalse(model_registry.use_mode2_v4())
+
+    def test_bright_background_still_requires_retake(self):
+        from PIL import Image
+        from services.image_quality import assess_image_quality
+
+        photo = Image.new("RGB", (256, 256), "white")
+        photo.paste((192, 134, 110), (60, 60, 196, 196))
+        quality = assess_image_quality(photo)
+        self.assertFalse(quality.passed)
+        self.assertIn("bright background", " ".join(quality.blocking_reasons))
+
+    @override_settings(ENVIRONMENT="production", MODE1_VERSION="v4")
+    def test_production_ignores_development_selection(self):
+        self.assertEqual(model_registry.get_active_manifest()["mode1"]["version"], "v1")
+        with patch.object(model_registry, "Mode1TriageEngine") as engine:
+            model_registry._build_mode1()
+            engine.assert_called_once_with()
+
+    @override_settings(ENVIRONMENT="development", MODE1_VERSION="v4")
+    def test_invalid_candidate_never_deserialized(self):
+        self.assertEqual(model_registry.get_active_manifest()["mode1"]["version"], "v4")
+        with patch("pathlib.Path.read_bytes", return_value=b"invalid"), patch("joblib.load") as load:
+            with self.assertLogs("services.integrity", level="ERROR"):
+                with self.assertRaises(IntegrityError):
+                    model_registry._build_mode1()
+            load.assert_not_called()
+
     def test_queue_rejection_is_final_even_if_clock_is_before_deadline(self):
         lane = InferenceLane("early-wakeup", waiting=1, queue_seconds=.01, total_seconds=1)
         release = Event()

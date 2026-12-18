@@ -20,7 +20,7 @@ from services import Mode1TriageEngine
 from services.integrity import IntegrityError
 from .inference import InferenceView, text, unavailable
 from .model_registry import (
-    get_production_manifest,
+    get_active_manifest,
     loaded_status,
     run_fusion_analysis,
     run_mode1_triage,
@@ -70,7 +70,7 @@ class HealthView(APIView):
 
     def get(self, request):
         try:
-            manifest = get_production_manifest()
+            manifest = get_active_manifest()
         except IntegrityError:
             return unavailable("Model registry unavailable.", 60)
         payload = {

@@ -23,7 +23,7 @@ import torch.nn.functional as F
 from PIL import Image, ImageOps
 from torchvision import transforms
 
-from .integrity import verified_file
+from .integrity import IntegrityError, verified_file
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -44,6 +44,7 @@ class Mode2Predictor:
         registry_path: Path = DEFAULT_REGISTRY,
         device: str | torch.device | None = None,
         enable_gradcam: bool = True,
+        use_v4: bool = False,
     ) -> None:
         with verified_file(registry_path) as f:
             registry = json.load(f)
@@ -85,7 +86,21 @@ class Mode2Predictor:
         self.enable_gradcam = enable_gradcam
         self._gradcam: ConvNeXtGradCAM | None = None
 
-        if enable_gradcam:
+        self.adapter = None
+        if use_v4:
+            path = self.project_root / "artifacts/mode2_convnext_tiny_v4/candidate.json"
+            adapter = json.load(verified_file(path))
+            if adapter["base"] != cfg or self.class_names[-1] != "healthy_skin":
+                raise IntegrityError("Mode 2 V4 requires the matching V3 backbone")
+            self.adapter = adapter
+            self.version = "v4"
+            self.temperature_tta = adapter["temperature"]
+            self.weights = torch.tensor([adapter[k]["weights"] for k in ("skin", "healthy")],
+                                        dtype=torch.float64, device=self.device)
+            self.offset = torch.tensor([adapter[k]["intercept"] for k in ("skin", "healthy")],
+                                       dtype=torch.float64, device=self.device)
+
+        if enable_gradcam or use_v4:
             ckpt = torch.load(verified_file(ckpt_path), map_location=self.device, weights_only=False)
             dropout = float(ckpt.get("dropout", 0.4))
             stoch_depth = float(ckpt.get("stochastic_depth_prob", 0.3))
@@ -98,10 +113,29 @@ class Mode2Predictor:
             model.load_state_dict(ckpt["model_state_dict"])
             model.to(self.device).eval()
             self.model = model
-            self._gradcam = ConvNeXtGradCAM(self.model)
+            if enable_gradcam:
+                self._gradcam = ConvNeXtGradCAM(self.model)
         else:
             self.model = torch.jit.load(verified_file(ts_path), map_location=self.device)
             self.model.eval()
+
+    def _encode(self, x):
+        return self.model.classifier[:2](self.model.avgpool(self.model.features(x)))
+
+    def _adapt(self, features):
+        # Same normalized features and healthy-vs-rest odds as train_v4.
+        a = self.adapter
+        scores = F.linear(F.normalize(features.double()), self.weights, self.offset)
+        logits = self.model.classifier[2](features)
+        rest = logits[:, :-1]
+        healthy = logits[:, -1]
+        if a["weight"]:
+            target = scores[:, 1] + torch.logsumexp(rest, dim=1)
+            healthy = (healthy + a["weight"] * (target - healthy) + a["bias"]).float()
+        return torch.cat((rest, healthy[:, None]), dim=1), scores[0, 0]
+
+    def _cam_logits(self, x):
+        return self._adapt(self._encode(x))[0]
 
     def predict(
         self,
@@ -118,13 +152,38 @@ class Mode2Predictor:
             pil_img = ImageOps.exif_transpose(image).convert("RGB")
 
         quality = assess_image_quality(pil_img, mode="mode2")
-        if not quality.passed and not skip_quality_gate:
+        # V4 was calibrated on paired views only. Its relevance gate is mandatory.
+        v4 = self.adapter is not None
+        tta_enabled = v4 or (self.tta_hflip if use_tta is None else use_tta)
+        temp = self.temperature_tta if tta_enabled else self.temperature_single
+        rejected = not quality.passed and not skip_quality_gate
+        if not rejected:
+            x = self.eval_tf(pil_img).unsqueeze(0).to(self.device)
+            with torch.no_grad():
+                if v4:
+                    features = (self._encode(x) + self._encode(x.flip(3))) / 2
+                    logits, relevance = self._adapt(features)
+                    if not relevance.item() >= self.adapter["threshold"]:
+                        rejected = True
+                        quality.passed = False
+                        quality.quality_grade = "poor"
+                        quality.blocking_reasons.append(
+                            "Could not confirm this is a skin photo. Center the affected skin "
+                            "in the frame and retake the photo in indirect light."
+                        )
+                else:
+                    logits = self.model(x)
+                    if tta_enabled:
+                        logits = (logits + self.model(x.flip(3))) / 2
+
+        if rejected:
             return {
                 "mode": "mode2",
                 "model_version": self.version,
                 "status": "retake_required",
                 "quality": quality.to_dict(),
                 "predictions": [],
+                "top3_differential": [],
                 "top1": None,
                 "triage": build_triage_recommendation(
                     predicted_label="uncertain",
@@ -135,16 +194,7 @@ class Mode2Predictor:
                 "gradcam_overlay_png_base64": None,
             }
 
-        tta_enabled = self.tta_hflip if use_tta is None else bool(use_tta)
-        temp = self.temperature_tta if tta_enabled else self.temperature_single
-
-        x = self.eval_tf(pil_img).unsqueeze(0).to(self.device)
-        with torch.no_grad():
-            logits = self.model(x)
-            if tta_enabled:
-                logits_flip = self.model(torch.flip(x, dims=[3]))
-                logits = 0.5 * (logits + logits_flip)
-            probs = F.softmax(logits.float() / temp, dim=1).squeeze(0).cpu()
+        probs = F.softmax(logits.float() / temp, dim=1).squeeze(0).cpu()
 
         top_probs, top_indices = torch.topk(probs, k=min(3, self.num_classes))
         top3 = [
@@ -170,7 +220,9 @@ class Mode2Predictor:
         if return_gradcam and self._gradcam is not None:
             # Generate Grad-CAM for top1 predicted class on the forward-oriented image
             with torch.enable_grad():
-                cam_tensor, _ = self._gradcam.generate(x, class_idx=top3[0]["class_id"])
+                cam_tensor, _ = self._gradcam.generate(
+                    x, class_idx=top3[0]["class_id"], forward=self._cam_logits if v4 else None
+                )
             overlay_im = build_gradcam_overlay(pil_img, cam_tensor, img_size=self.img_size)
             gradcam_b64 = image_to_base64_png(overlay_im)
 

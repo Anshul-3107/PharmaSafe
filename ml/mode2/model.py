@@ -55,14 +55,14 @@ class ConvNeXtGradCAM:
     def _save_gradient(self, _module: nn.Module, _grad_inp: tuple, grad_out: tuple) -> None:
         self.gradients = grad_out[0].detach()
 
-    def generate(self, input_tensor: torch.Tensor, class_idx: int | None = None) -> tuple[torch.Tensor, int]:
+    def generate(self, input_tensor: torch.Tensor, class_idx: int | None = None, forward=None) -> tuple[torch.Tensor, int]:
         """
         input_tensor: shape (1, 3, H, W)
         Returns: (heatmap [H, W] normalized to [0, 1], predicted/target class_idx)
         """
         self.model.eval()
         self.model.zero_grad(set_to_none=True)
-        logits = self.model(input_tensor)
+        logits = (forward or self.model)(input_tensor)
         if class_idx is None:
             class_idx = int(logits.argmax(dim=1).item())
         score = logits[0, class_idx]

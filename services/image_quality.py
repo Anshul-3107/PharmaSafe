@@ -106,7 +106,15 @@ def assess_image_quality(
         warnings.append("Lighting is dim; brighter indirect daylight is recommended.")
 
     if mean_brightness > 235.0 or bright_clip_ratio > 0.55:
-        blocking.append("Photo is severely overexposed/washed out. Avoid direct harsh flash or glare.")
+        # A white background can dominate the frame even with a well-lit subject.
+        center = gray[small_h // 4:3 * small_h // 4, small_w // 4:3 * small_w // 4]
+        if mode == "mode2" and bright_clip_ratio > 0.55 and (center > 245).mean() < 0.30:
+            blocking.append(
+                "A bright background fills much of the photo. Move closer or crop the "
+                "background so the affected skin fills the frame."
+            )
+        else:
+            blocking.append("Photo is severely overexposed/washed out. Avoid direct harsh flash or glare.")
     elif mean_brightness > 210.0 or bright_clip_ratio > 0.30:
         warnings.append("Highlights are bright; avoid direct flash reflection on skin.")
 

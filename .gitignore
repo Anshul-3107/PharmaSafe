@@ -36,3 +36,4 @@ flutter_app/android/app/release/
 PharmaSafe_Codex_Handoff_Report.pdf
 data/processed/mode2_v3_manifest.csv
 artifacts/mode2_v2_v3_paired.csv
+artifacts/mode2_convnext_tiny_v4/candidate.json

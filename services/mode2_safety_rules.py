@@ -394,13 +394,13 @@ MODE2_CLINICAL_GUIDANCE: dict[str, dict[str, Any]] = {
         ],
     },
     "healthy_skin": {
-        "display_name": "Healthy / No Distinct Acute Lesion Detected",
+        "display_name": "No clear signs of a wound or burn in this photo",
         "category": "normal",
         "urgency": "self_care",
-        "contagious": False,
-        "contagious_note": "Not contagious.",
+        "contagious": None,
+        "contagious_note": "A photo cannot rule out an infection.",
         "first_aid_and_care": [
-            "No distinct acute skin pathology stood out in this photo.",
+            "The scan did not identify a clear skin problem. It can miss conditions and cannot confirm that your skin is healthy.",
             "Continue routine gentle cleansing, moisturizing, and daily broad-spectrum sunscreen.",
         ],
         "otc_guidance": [
