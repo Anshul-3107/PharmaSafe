@@ -515,12 +515,17 @@ class _Mode2ScreenState extends State<Mode2Screen> {
 
           if (_mode2Result != null) ...[
             const SizedBox(height: 22),
-            if (_mode2Result!.isRetakeRequired)
+            if (_mode2Result!.isRetakeRequired) ...[
+              if (_mode2Result!.triage.urgencyEscalated)
+                UrgencyBannerCard(
+                  triage: _mode2Result!.triage,
+                  status: _mode2Result!.status,
+                ),
               QualityRetakeCard(
                 quality: _mode2Result!.quality,
                 onRetake: _showSourceSheet,
-              )
-            else ...[
+              ),
+            ] else ...[
               UrgencyBannerCard(
                 triage: _mode2Result!.triage,
                 status: _mode2Result!.status,

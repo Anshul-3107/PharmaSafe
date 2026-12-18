@@ -97,10 +97,6 @@ class SectionScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final header = Color.alphaBlend(
-      accent.withValues(alpha: dark ? .12 : .14),
-      theme.scaffoldBackgroundColor,
-    );
     final scheme = theme.colorScheme.copyWith(
       primary: accent,
       onPrimary: dark ? const Color(0xFF141414) : Colors.white,
@@ -114,7 +110,7 @@ class SectionScaffold extends StatelessWidget {
       data: theme.copyWith(
         colorScheme: scheme,
         appBarTheme: theme.appBarTheme.copyWith(
-          backgroundColor: header,
+          backgroundColor: theme.scaffoldBackgroundColor,
           foregroundColor: accent,
           titleTextStyle: theme.appBarTheme.titleTextStyle?.copyWith(
             color: accent,
@@ -136,20 +132,7 @@ class SectionScaffold extends StatelessWidget {
           ),
         ),
       ),
-      child: Scaffold(
-        appBar: appBar,
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [header, theme.scaffoldBackgroundColor],
-              stops: const [0, .42],
-            ),
-          ),
-          child: body,
-        ),
-      ),
+      child: Scaffold(appBar: appBar, body: body),
     );
   }
 }

@@ -23,10 +23,17 @@ class SettingsScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final pharma = context.pharma;
     final historyCount = state.history.length;
+    final headerColor = cs.brightness == Brightness.dark ? Colors.white : cs.onSurface;
 
     return SectionScaffold(
       accent: pharma.mode2Primary,
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(
+        foregroundColor: headerColor,
+        title: Text(
+          'Settings',
+          style: TextStyle(color: headerColor),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -43,7 +50,7 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.brightness_auto_rounded,
                     selected: state.themeMode == ThemeMode.system,
                     swatchColors: const [
-                      Color(0xFFF5F8F7),
+                      Color(0xFFF7F7F7),
                       Color(0xFF101010),
                       Color(0xFF86DCCA),
                     ],
@@ -55,7 +62,7 @@ class SettingsScreen extends StatelessWidget {
                     icon: Icons.light_mode_rounded,
                     selected: state.themeMode == ThemeMode.light,
                     swatchColors: const [
-                      Color(0xFFF5F8F7),
+                      Color(0xFFF7F7F7),
                       Color(0xFFFFFFFF),
                       Color(0xFF385D87),
                     ],
@@ -212,9 +219,11 @@ class SettingsScreen extends StatelessWidget {
             child: ListTile(
               leading: Icon(Icons.account_circle_outlined, color: cs.primary),
               title: Text(state.username, overflow: TextOverflow.ellipsis),
-              trailing: TextButton(
+              trailing: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: cs.error),
                 onPressed: state.logout,
-                child: const Text('Sign out'),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('Sign out'),
               ),
             ),
           ),

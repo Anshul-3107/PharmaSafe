@@ -590,7 +590,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                     'Compare a close-up photo with the symptoms you selected.',
                 buttonLabel: 'Add photo',
                 icon: Icons.add_a_photo_rounded,
-                colors: [pharma.mode2Primary, pharma.mode2Secondary],
+                accent: pharma.mode2Primary,
                 onPressed: _sendToFusion,
               ),
               const SizedBox(height: 12),
@@ -601,7 +601,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                 subtitle: 'Open Skincare Studio to detect facial traits and generate a safe AM/PM routine.',
                 buttonLabel: 'Open Skincare Studio',
                 icon: Icons.auto_awesome_rounded,
-                colors: [pharma.mode3Primary, pharma.mode3Secondary],
+                accent: pharma.mode3Primary,
                 onPressed: () => state.setTab(3),
               ),
               const SizedBox(height: 12),
@@ -706,7 +706,7 @@ class _NextStepActionCard extends StatelessWidget {
     required this.subtitle,
     required this.buttonLabel,
     required this.icon,
-    required this.colors,
+    required this.accent,
     required this.onPressed,
   });
 
@@ -714,7 +714,7 @@ class _NextStepActionCard extends StatelessWidget {
   final String subtitle;
   final String buttonLabel;
   final IconData icon;
-  final List<Color> colors;
+  final Color accent;
   final VoidCallback onPressed;
 
   @override
@@ -722,11 +722,8 @@ class _NextStepActionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -734,8 +731,8 @@ class _NextStepActionCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: accent,
               fontSize: 16.5,
               fontWeight: FontWeight.w800,
             ),
@@ -744,7 +741,7 @@ class _NextStepActionCard extends StatelessWidget {
           Text(
             subtitle,
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.92),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 13,
               height: 1.35,
             ),
@@ -755,8 +752,8 @@ class _NextStepActionCard extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onPressed,
               style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: colors.first,
+                backgroundColor: accent,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
               ),
               icon: Icon(icon),
               label: Text(buttonLabel),

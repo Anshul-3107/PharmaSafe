@@ -21,6 +21,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final cs = Theme.of(context).colorScheme;
+    final headerColor =
+        cs.brightness == Brightness.dark ? Colors.white : cs.onSurface;
     final pharma = context.pharma;
 
     final records = state.history.where(
@@ -34,7 +36,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return SectionScaffold(
       accent: pharma.mode2Primary,
       appBar: AppBar(
-        title: const Text('Scan History'),
+        foregroundColor: headerColor,
+        title: Text('Scan History', style: TextStyle(color: headerColor)),
         actions: [
           if (state.history.isNotEmpty)
             TextButton.icon(

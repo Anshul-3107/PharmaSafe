@@ -131,9 +131,9 @@ class AppTheme {
   static const Color darkSurfaceContainerHigh = Color(0xFF242424);
   static const Color darkOutline = Color(0xFF353535);
 
-  static const Color lightBg = Color(0xFFF5F8F7);
+  static const Color lightBg = Color(0xFFF7F7F7);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceContainer = Color(0xFFEDF3F1);
+  static const Color lightSurfaceContainer = Color(0xFFEFEFEF);
   static const Color lightOutline = Color(0xFFDBE5E1);
 
   static ThemeData lightTheme() {
@@ -292,7 +292,7 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: isDark
             ? const Color(0xFF242424)
-            : const Color(0xFFEDF3F1),
+            : const Color(0xFFEFEFEF),
         selectedColor: scheme.primary.withValues(alpha: isDark ? 0.24 : 0.15),
         side: BorderSide(color: borderColor),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
