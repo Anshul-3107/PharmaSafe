@@ -79,18 +79,6 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               ModeHeroCard(
-                title: 'Check Symptoms First',
-                subtitle: 'Describe how you feel and see the next steps.',
-                action: 'Check symptoms',
-                background: dark
-                    ? const Color(0xFF243C57)
-                    : const Color(0xFF304F73),
-                tint: const Color(0xFFD4EBFF),
-                illustration: const _Clipboard(),
-                onTap: () => state.setTab(1),
-              ),
-              const SizedBox(height: 14),
-              ModeHeroCard(
                 title: 'Skincare & Face Routine',
                 subtitle: 'Build a daily routine around your skin and goals.',
                 action: 'Start routine',
@@ -100,6 +88,18 @@ class HomeScreen extends StatelessWidget {
                 tint: const Color(0xFFFFDFE8),
                 illustration: const _Serum(),
                 onTap: () => state.setTab(3),
+              ),
+              const SizedBox(height: 14),
+              ModeHeroCard(
+                title: 'Check Symptoms First',
+                subtitle: 'Describe how you feel and see the next steps.',
+                action: 'Check symptoms',
+                background: dark
+                    ? const Color(0xFF243C57)
+                    : const Color(0xFF304F73),
+                tint: const Color(0xFFD4EBFF),
+                illustration: const _Clipboard(),
+                onTap: () => state.setTab(1),
               ),
               const SizedBox(height: 20),
               const PharmaDisclaimerFooter(),

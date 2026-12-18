@@ -190,7 +190,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
   }
 
   void _showSourceSheet() {
-    showModalBottomSheet<void>(
+    showGlassSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -232,6 +232,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
     return SectionScaffold(
       accent: pharma.mode2Primary,
       appBar: AppBar(
+        flexibleSpace: const GlassHeader(),
         leading: IconButton(
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_rounded),
@@ -252,7 +253,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
       ),
       body: ListView(
         key: ValueKey(_scan),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: sectionInsets(context, 12),
         children: [
           // Attached Symptoms Banner from Mode 1
           if (pending != null && pending.hasAnySymptom) ...[

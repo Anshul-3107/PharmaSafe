@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_models.dart';
 import '../theme/app_theme.dart';
+import 'glass.dart';
+
+export 'glass.dart';
 
 class ThemeSwitchPill extends StatelessWidget {
   const ThemeSwitchPill({
@@ -110,7 +113,7 @@ class SectionScaffold extends StatelessWidget {
       data: theme.copyWith(
         colorScheme: scheme,
         appBarTheme: theme.appBarTheme.copyWith(
-          backgroundColor: theme.scaffoldBackgroundColor,
+          backgroundColor: Colors.transparent,
           foregroundColor: accent,
           titleTextStyle: theme.appBarTheme.titleTextStyle?.copyWith(
             color: accent,
@@ -132,12 +135,12 @@ class SectionScaffold extends StatelessWidget {
           ),
         ),
       ),
-      child: Scaffold(appBar: appBar, body: body),
+      child: Scaffold(extendBodyBehindAppBar: true, appBar: appBar, body: body),
     );
   }
 }
 
-class ModeHeroCard extends StatelessWidget {
+class ModeHeroCard extends StatefulWidget {
   const ModeHeroCard({
     super.key,
     required this.title,
@@ -154,13 +157,23 @@ class ModeHeroCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<ModeHeroCard> createState() => _ModeHeroCardState();
+}
+
+class _ModeHeroCardState extends State<ModeHeroCard> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     return Card(
-      color: background,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      color: widget.background.withValues(alpha: .96),
+      shape: GlassBorder(dark: true, colored: true, radius: 24),
+      elevation: 4,
+      shadowColor: widget.background.withValues(alpha: .24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
+        onHighlightChanged: (value) => setState(() => _pressed = value),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: LayoutBuilder(
@@ -176,7 +189,7 @@ class ModeHeroCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          title,
+                          widget.title,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 21,
@@ -187,7 +200,7 @@ class ModeHeroCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          subtitle,
+                          widget.subtitle,
                           style: const TextStyle(
                             color: Color(0xEBFFFFFF),
                             fontSize: 14,
@@ -195,36 +208,59 @@ class ModeHeroCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: tint,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 13,
-                              vertical: 11,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    action,
-                                    style: TextStyle(
-                                      color: background,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 18,
-                                  color: background,
+                        AnimatedScale(
+                          scale: _pressed ? .96 : 1,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 120),
+                          curve: Curves.easeOut,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color.lerp(widget.tint, Colors.white, .48)!,
+                                  widget.tint.withValues(alpha: .94),
+                                  widget.tint.withValues(alpha: .86),
+                                ],
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black12,
+                                  blurRadius: 6,
+                                  offset: Offset(0, 3),
                                 ),
                               ],
+                              border: Border.all(color: Colors.white54),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 13,
+                                vertical: 11,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      widget.action,
+                                      style: TextStyle(
+                                        color: widget.background,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 18,
+                                    color: widget.background,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -235,7 +271,7 @@ class ModeHeroCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     CustomPaint(
                       size: Size.square(artSize),
-                      painter: illustration,
+                      painter: widget.illustration,
                     ),
                   ],
                 ],

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/glass.dart';
+
 /// Custom semantic & mode-specific warm colors available on both Light and Dark themes.
 @immutable
 class PharmaColors extends ThemeExtension<PharmaColors> {
@@ -241,14 +243,12 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: cardColor,
-        elevation: 0,
+        color: cardColor.withValues(alpha: .92),
+        elevation: 2,
+        shadowColor: Colors.black.withValues(alpha: isDark ? .24 : .09),
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: borderColor, width: 1),
-        ),
+        shape: GlassBorder(dark: isDark),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: navBg,
@@ -265,13 +265,13 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: cardColor,
+        backgroundColor: cardColor.withValues(alpha: .96),
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: GlassBorder(dark: isDark, radius: 24),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark ? const Color(0xFF202020) : const Color(0xFFF4F7F6),
+        fillColor: isDark ? Colors.white.withValues(alpha: .055) : Colors.white70,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
@@ -306,6 +306,8 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 52),
+          animationDuration: const Duration(milliseconds: 160),
+          side: const BorderSide(color: Colors.white30),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -319,6 +321,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 52),
+          animationDuration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           side: BorderSide(color: borderColor, width: 1.3),
           shape: RoundedRectangleBorder(

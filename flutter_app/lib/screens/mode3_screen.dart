@@ -146,7 +146,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
   }
 
   void _showSourceSheet() {
-    showModalBottomSheet<void>(
+    showGlassSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -190,6 +190,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
     return SectionScaffold(
       accent: pharma.mode3Primary,
       appBar: AppBar(
+        flexibleSpace: const GlassHeader(),
         leading: IconButton(
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_rounded),
@@ -206,7 +207,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
       ),
       body: ListView(
         key: ValueKey(_scan),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: sectionInsets(context, 12),
         children: [
           // Selfie Picker Card
           Card(

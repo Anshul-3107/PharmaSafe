@@ -36,6 +36,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return SectionScaffold(
       accent: pharma.mode2Primary,
       appBar: AppBar(
+        flexibleSpace: const GlassHeader(),
         foregroundColor: headerColor,
         title: Text('Scan History', style: TextStyle(color: headerColor)),
         actions: [
@@ -54,7 +55,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: sectionInsets(context, 8),
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

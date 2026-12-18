@@ -28,6 +28,7 @@ class SettingsScreen extends StatelessWidget {
     return SectionScaffold(
       accent: pharma.mode2Primary,
       appBar: AppBar(
+        flexibleSpace: const GlassHeader(),
         foregroundColor: headerColor,
         title: Text(
           'Settings',
@@ -35,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: sectionInsets(context, 8),
         children: [
           const _SectionTitle(icon: Icons.palette_rounded, title: 'App Theme'),
           const SizedBox(height: 10),

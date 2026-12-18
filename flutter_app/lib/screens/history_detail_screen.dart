@@ -52,6 +52,7 @@ class HistoryDetailScreen extends StatelessWidget {
     return SectionScaffold(
       accent: badgeColor,
       appBar: AppBar(
+        flexibleSpace: const GlassHeader(),
         title: Text(modeTitle),
         actions: [
           IconButton(
@@ -69,7 +70,7 @@ class HistoryDetailScreen extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: sectionInsets(context, 8),
         children: [
           // Header Card
           Card(
