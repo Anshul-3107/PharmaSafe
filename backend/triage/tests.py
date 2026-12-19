@@ -136,7 +136,7 @@ class PharmaSafeAPITests(APITestCase):
 
     def test_mode3_analyze_real_image(self):
         m3_df = pd.read_csv(PROJECT_ROOT / "data" / "processed" / "mode3_manifest.csv")
-        sample_path = m3_df[m3_df["split"] == "test"].iloc[0]["image_path"]
+        sample_path = m3_df[(m3_df["split"] == "test") & (m3_df.source == "oily_dry_normal")].iloc[0]["image_path"]
 
         res = self.client.post(
             "/api/v1/mode3/analyze/",
@@ -161,6 +161,19 @@ class PharmaSafeAPITests(APITestCase):
         self.assertIn("am_routine", body["routine"])
         self.assertIn("pm_routine", body["routine"])
         self.assertTrue(len(body["gradcam_overlay_png_base64"]) > 100)
+
+    def test_mode3_rejects_missing_face_before_routine(self):
+        frame = pd.read_csv(PROJECT_ROOT / "data/processed/mode3_manifest.csv")
+        path = frame[frame.split == "test"].iloc[0].image_path
+        res = self.client.post("/api/v1/mode3/analyze/", data={
+            "image": _upload_image_bytes(path), "return_gradcam": "true",
+        }, format="multipart")
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(body["reason"], "face_required")
+        self.assertEqual(body["traits"], [])
+        self.assertIsNone(body["routine"])
+        self.assertIsNone(body["gradcam_overlay_png_base64"])
 
     def test_fusion_mode1_and_mode2(self):
         m2_df = pd.read_csv(PROJECT_ROOT / "data" / "processed" / "mode2_manifest.csv")

@@ -31,6 +31,7 @@ from ml.mode3.model import EfficientNetGradCAM, build_mode3_model  # noqa: E402
 
 from .gradcam_utils import build_gradcam_overlay, image_to_base64_png
 from .image_quality import assess_image_quality
+from .face_gate import FaceGate
 from .mode3_routine_engine import TRAIT_DISPLAY_NAMES, SkincareRoutineEngine
 
 DEFAULT_REGISTRY = PROJECT_ROOT / "artifacts" / "production_models.json"
@@ -57,10 +58,9 @@ class Mode3Predictor:
 
         norm = cfg["normalization"]
         eval_resize = int(round(self.img_size * 1.12))
-        self.eval_tf = transforms.Compose(
+        self.frame = transforms.Compose([transforms.Resize(eval_resize), transforms.CenterCrop(self.img_size)])
+        self.to_tensor = transforms.Compose(
             [
-                transforms.Resize(eval_resize),
-                transforms.CenterCrop(self.img_size),
                 transforms.ToTensor(),
                 transforms.Normalize(mean=tuple(norm["mean"]), std=tuple(norm["std"])),
             ]
@@ -73,6 +73,7 @@ class Mode3Predictor:
 
         rules_path = self.project_root / cfg["skincare_rules_path"]
         self.routine_engine = SkincareRoutineEngine(rules_path=rules_path)
+        self.face_gate = FaceGate()
 
         if device is None:
             self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -111,11 +112,20 @@ class Mode3Predictor:
             pil_img = ImageOps.exif_transpose(image).convert("RGB")
 
         quality = assess_image_quality(pil_img, mode="mode3")
-        if not quality.passed and not skip_quality_gate:
+        issue = None
+        if quality.passed or skip_quality_gate:
+            crop = self.frame(pil_img)
+            issue = self.face_gate(crop, pil_img)
+            if issue:
+                quality.passed = False
+                quality.quality_grade = "poor"
+                quality.blocking_reasons.insert(0, issue)
+        if issue or (not quality.passed and not skip_quality_gate):
             return {
                 "mode": "mode3",
                 "model_version": self.version,
                 "status": "retake_required",
+                "reason": "face_required" if issue else "image_quality",
                 "quality": quality.to_dict(),
                 "traits": [],
                 "detected_traits": [],
@@ -124,7 +134,7 @@ class Mode3Predictor:
                 "gradcam_overlay_png_base64": None,
             }
 
-        x = self.eval_tf(pil_img).unsqueeze(0).to(self.device)
+        x = self.to_tensor(crop).unsqueeze(0).to(self.device)
         with torch.no_grad():
             logits = self.model(x).float().squeeze(0)
             probs = torch.sigmoid(logits).cpu()

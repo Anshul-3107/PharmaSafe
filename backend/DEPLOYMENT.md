@@ -11,6 +11,8 @@ Run one Waitress process behind one same-host Caddy proxy. Use a dedicated host 
 
 ## Start and verify
 
+Provision the [YuNet asset](../README.md) for Skincare Studio alongside the other verified model files. From the repository root, run `python -c "from services.face_gate import FaceGate; FaceGate()"` under the service account to verify the local detector. A healthy API response alone does not load this model.
+
 Run in backend with the above environment. Configure the service manager to start each process at boot, restart on failure with backoff, and use this working directory.
 
 ```powershell

@@ -165,6 +165,7 @@ class Mode2AnalyzeView(InferenceView):
         red_flags = parse_string_list(payload, "reported_red_flags", max_items=20)
         result = run_mode2_analysis(
             pil_img,
+            reported_injury=vd["reported_injury"],
             use_tta=vd.get("use_tta"),
             return_gradcam=vd.get("return_gradcam", True),
             reported_red_flags=red_flags,
@@ -246,6 +247,7 @@ class FusionAnalyzeView(InferenceView):
                 "pregnant_or_nursing": vd.get("pregnant_or_nursing", False),
             },
             mode2_kwargs={
+                "reported_injury": vd["reported_injury"],
                 "use_tta": vd.get("use_tta"),
                 "return_gradcam": vd.get("return_gradcam", True),
                 "reported_red_flags": red_flags,

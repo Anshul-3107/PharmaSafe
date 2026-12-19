@@ -1,4 +1,5 @@
 {
+  "datasets/mode2_ood/yunet.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
   "artifacts/mode2_gate_v52/best.pt": "6a879445d87205e9b32746ca5e97bed21e585c64a5e4337e23b7afd499fc2ab4",
   "artifacts/mode2_convnext_tiny_v4/candidate.json": "8ea9857d5ad0a0a9d168c4c00f1a90791462fb569219436e8fa2faff21317952",
   "artifacts/mode1_symptom_triage/best_mode1_triage.joblib": "b090d35dd10cc133ac62f2f3ee556caec11d22d1f55b63424bd924e5b7608a2d",

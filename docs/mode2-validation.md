@@ -104,3 +104,29 @@ injury retention. Check report.json for actual held-out acceptance by source and
 class. Inspect test_scores.csv for object false accepts and skin false rejects.
 These are gate-only measurements. Compare the full pipeline with V5.1 on
 matching samples and review injuries and skin tones before considering rollout.
+
+### V5.2 healthy-result review
+
+Run `python -m ml.mode2.audit_skin --split test` after preparing the screened
+manifest. This runs the serving predictor without heatmaps and writes aggregate
+counts to `artifacts/mode2_gate_v52/skin_audit_test.json`. It does not fit a model.
+
+A healthy result now requires a base classifier healthy score of at least
+0.75 and an adjusted full-frame healthy score of at least 0.60 in addition
+to the standard center crop. These are correlated checks on one backbone.
+Reported injuries or warning flags veto a healthy result. The audit supplies
+no user reports. When checks disagree the scan asks for a retake.
+
+| Held-out group | Photos | Exact label | Different condition | False healthy | Retake |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All skin | 1497 | 1067 | 154 | 2 | 274 |
+| Healthy | 173 | 117 | 8 | 0 | 48 |
+| Burns | 142 | 129 | 4 | 0 | 9 |
+| Abrasions and bruises | 25 | 18 | 3 | 0 | 4 |
+| Cuts and wounds | 16 | 14 | 1 | 0 | 1 |
+
+On the same split, the previous pipeline returned three false healthy results,
+one on an injury. The new rule withheld that injury result and seven correct
+healthy results. It left the eight healthy-to-condition errors unchanged.
+This development evaluation reuses a previously inspected test set. It does
+not establish clinical performance or generalization to new phone photos.

@@ -185,6 +185,18 @@ class Mode2Predictor:
             "triage": triage, "gradcam_overlay_png_base64": None,
         }
 
+    @torch.inference_mode()
+    def _healthy_supported(self, image, features):
+        # The V4 adapter can amplify weak healthy evidence from the base head.
+        base = self.model.classifier[2](features).softmax(1)[0, -1].item()
+        if not base >= .75:
+            return False
+        # Recheck the borders omitted by the normal center crop.
+        full = image.resize((self.img_size, self.img_size), Image.Resampling.BILINEAR)
+        x = self.eval_tf.transforms[-1](transforms.functional.to_tensor(full)).unsqueeze(0).to(self.device)
+        logits, _ = self._adapt((self._encode(x) + self._encode(x.flip(3))) / 2)
+        return (logits / self.temperature_tta).softmax(1)[0, -1].item() >= self.uncertain_threshold
+
     def predict(
         self,
         image: Image.Image | str | Path,
@@ -192,6 +204,7 @@ class Mode2Predictor:
         return_gradcam: bool = True,
         reported_red_flags: list[str] | None = None,
         skip_quality_gate: bool = False,
+        reported_injury: bool = False,
     ) -> dict[str, Any]:
         if isinstance(image, (str, Path)):
             with Image.open(image) as im:
@@ -272,6 +285,17 @@ class Mode2Predictor:
 
         top1_label = top3[0]["label"]
         top1_prob = top3[0]["probability"]
+        if top1_label == "healthy_skin":
+            if reported_injury or reported_red_flags:
+                return self._retake(
+                    quality, reported_red_flags, "reported_concern",
+                    "The photo cannot resolve your reported concern. Seek professional review.",
+                )
+            if self.skin_gate is not None and not self._healthy_supported(pil_img, features):
+                return self._retake(
+                    quality, reported_red_flags, "inconclusive",
+                    "The scan could not confirm a clear result. Center the entire area in a new photo.",
+                )
 
         if top1_prob < self.high_conf_threshold:
             status = "moderate_confidence"

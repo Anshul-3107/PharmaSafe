@@ -26,6 +26,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
   Uint8List? _imageBytes;
   String _filename = 'skin_scan.jpg';
   bool _returnGradcam = true;
+  bool _reportedInjury = false;
   bool _loading = false;
   String? _error;
 
@@ -42,6 +43,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
       _quickChips.clear();
       _quickRedFlags.clear();
       _returnGradcam = true;
+      _reportedInjury = false;
       _mode2Result = null;
       _fusionResult = null;
       _error = null;
@@ -107,6 +109,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
         final pregnant = pending?.pregnantOrNursing ?? false;
 
         final fusionResp = await client.analyzeFusion(
+          reportedInjury: _reportedInjury,
           imageBytes: bytes,
           filename: _filename,
           symptomText: text,
@@ -139,6 +142,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                   'body_part': bodyPart,
                   'duration_days': duration,
                   'reported_red_flags': flags,
+                  'reported_injury': _reportedInjury,
                   'pregnant_or_nursing': pregnant,
                 },
                 if (fusionResp.rawJson != null)
@@ -149,6 +153,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
         }
       } else {
         final m2Resp = await client.analyzeMode2(
+          reportedInjury: _reportedInjury,
           imageBytes: bytes,
           filename: _filename,
           returnGradcam: _returnGradcam,
@@ -172,7 +177,10 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                   : 'Photo scan completed',
               createdAtIso: DateTime.now().toIso8601String(),
               details: {
-                'inputs': {'reported_red_flags': _quickRedFlags.toList()},
+                'inputs': {
+                  'reported_red_flags': _quickRedFlags.toList(),
+                  'reported_injury': _reportedInjury,
+                },
                 if (m2Resp.rawJson != null)
                   'response': stripLargeImageFields(m2Resp.rawJson!),
               },
@@ -352,6 +360,18 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                     ],
                   ),
                   const SizedBox(height: 10),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('I see a wound, burn or bruise'),
+                    value: _reportedInjury,
+                    onChanged: _loading
+                        ? null
+                        : (value) => setState(() {
+                            _reportedInjury = value ?? false;
+                            _mode2Result = null;
+                            _fusionResult = null;
+                          }),
+                  ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(

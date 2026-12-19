@@ -83,6 +83,7 @@ class BaseImageUploadSerializer(serializers.Serializer):
 
 
 class Mode2AnalyzeSerializer(BaseImageUploadSerializer):
+    reported_injury = serializers.BooleanField(required=False, default=False)
     use_tta = serializers.BooleanField(required=False, allow_null=True, default=None)
     return_gradcam = serializers.BooleanField(required=False, default=True)
     skip_quality_gate = serializers.BooleanField(required=False, default=False)
@@ -100,6 +101,7 @@ class Mode3AnalyzeSerializer(BaseImageUploadSerializer):
 
 
 class FusionAnalyzeSerializer(BaseImageUploadSerializer):
+    reported_injury = serializers.BooleanField(required=False, default=False)
     symptom_text = serializers.CharField(required=False, allow_blank=True, max_length=2000, default="")
     body_part = serializers.CharField(required=False, allow_blank=True, max_length=256, default="unspecified")
     duration_days = serializers.FloatField(required=False, allow_null=True, min_value=0.0, max_value=3650.0)

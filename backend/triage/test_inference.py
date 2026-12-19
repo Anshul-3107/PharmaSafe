@@ -12,6 +12,66 @@ from .views import FusionAnalyzeView, Mode1TriageView, Mode2AnalyzeView, Mode3An
 
 
 class InferenceTests(SimpleTestCase):
+    def test_healthy_requires_base_and_full_frame_support(self):
+        from PIL import Image
+        predictor = model_registry.get_mode2_predictor()
+        image = Image.new("RGB", (400, 300))
+        features = torch.ones((1, 2))
+        positive = torch.tensor([[0.] * 16 + [40.]])
+        negative = torch.zeros_like(positive)
+        base = Mock()
+        base.classifier = [None, None, Mock(return_value=negative)]
+        with patch.object(predictor, "model", base), \
+                patch.object(predictor, "_encode", return_value=features) as encode, \
+                patch.object(predictor, "_adapt", return_value=(negative, None)) as adapt:
+            self.assertFalse(predictor._healthy_supported(image, features))
+            encode.assert_not_called()
+            base.classifier[2].return_value = positive
+            self.assertFalse(predictor._healthy_supported(image, features))
+            adapt.return_value = (positive, None)
+            self.assertTrue(predictor._healthy_supported(image, features))
+
+    def test_face_framing(self):
+        import numpy as np
+        from services.face_gate import framing_issue
+        face = np.array([[20, 10, 60, 80, 35, 35, 65, 35, 50, 50, 40, 70, 60, 70, .98]])
+        self.assertIsNone(framing_issue(face, 100))
+        self.assertIsNotNone(framing_issue(None, 100))
+        self.assertIsNotNone(framing_issue(np.vstack([face, face]), 100))
+        self.assertIsNotNone(framing_issue(face, 300))
+        face[0, 8] = 75
+        self.assertIsNotNone(framing_issue(face, 100))
+
+    def test_reported_injury_prevents_healthy_result(self):
+        from PIL import Image
+        predictor = model_registry.get_mode2_predictor()
+        logits = torch.tensor([[0.] * 16 + [20.]])
+        with patch.object(predictor, "skin_gate", None), \
+                patch.object(predictor, "computer_check", return_value=False), \
+                patch.object(predictor, "semantic_gate", None), \
+                patch.object(predictor, "adapter", None), \
+                patch.object(predictor, "model", return_value=logits):
+            for kwargs in (dict(reported_injury=True), dict(reported_red_flags=["high_fever"])):
+                result = predictor.predict(Image.new("RGB", (320, 320)), skip_quality_gate=True, **kwargs)
+                self.assertEqual(result["reason"], "reported_concern")
+                self.assertIsNone(result["top1"])
+                self.assertFalse(result["top3_differential"])
+                self.assertFalse(result["triage"]["otc_guidance"])
+                self.assertIsNone(result["gradcam_overlay_png_base64"])
+                self.assertEqual(result["triage"]["urgency_escalated"], "reported_red_flags" in kwargs)
+
+    def test_face_gate_cannot_be_bypassed(self):
+        from PIL import Image
+        from services.mode3_predictor import Mode3Predictor
+        predictor = Mode3Predictor.__new__(Mode3Predictor)
+        predictor.version = "test"
+        predictor.frame = Mock()
+        predictor.face_gate = Mock(return_value="No face")
+        predictor.to_tensor = Mock()
+        result = predictor.predict(Image.new("RGB", (320, 320)), quiz={}, skip_quality_gate=True)
+        self.assertEqual(result["reason"], "face_required")
+        predictor.to_tensor.assert_not_called()
+
     @override_settings(ENVIRONMENT="development", MODE2_VERSION="v5.2")
     def test_skin_gate_blocks_before_medical_inference(self):
         from PIL import Image

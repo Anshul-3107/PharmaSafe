@@ -161,6 +161,7 @@ class PharmaSafeApiClient {
   }
 
   Future<Mode2Response> analyzeMode2({
+    bool reportedInjury = false,
     required Uint8List imageBytes,
     required String filename,
     bool returnGradcam = true,
@@ -169,6 +170,7 @@ class PharmaSafeApiClient {
   }) async {
     try {
       final req = http.MultipartRequest('POST', _uri('/mode2/analyze/'));
+      req.fields['reported_injury'] = reportedInjury.toString();
       req.headers.addAll(_headers());
       req.files.add(_buildImageMultipart(imageBytes, filename));
       req.fields['return_gradcam'] = returnGradcam ? 'true' : 'false';
@@ -196,6 +198,7 @@ class PharmaSafeApiClient {
   }
 
   Future<FusionResponse> analyzeFusion({
+    bool reportedInjury = false,
     required Uint8List imageBytes,
     required String filename,
     required String symptomText,
@@ -208,6 +211,7 @@ class PharmaSafeApiClient {
   }) async {
     try {
       final req = http.MultipartRequest('POST', _uri('/fusion/analyze/'));
+      req.fields['reported_injury'] = reportedInjury.toString();
       req.headers.addAll(_headers());
       req.files.add(_buildImageMultipart(imageBytes, filename));
       req.fields['symptom_text'] = symptomText.trim();
