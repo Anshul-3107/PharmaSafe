@@ -378,6 +378,8 @@ def build_warmup_cosine_scheduler(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train PharmaSafe Mode 2 ConvNeXt-Tiny classifier.")
+    parser.add_argument("--benchmark", choices=("tiny", "small"),
+                        help="Use the fixed V3 data and isolated benchmark output.")
     parser.add_argument("--v3", action="store_true", help="Use the research manifest and isolated v3 outputs")
     parser.add_argument("--check-only", action="store_true", help="Validate data and exit before model creation")
     parser.add_argument("--manifest", type=Path, default=None)
@@ -407,6 +409,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--eval-only", action="store_true", help="Skip training and evaluate/export saved best checkpoint.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
+    args.architecture = args.benchmark or "tiny"
+    if args.benchmark:
+        if args.manifest or args.output_dir or args.label_map != DEFAULT_LABEL_MAP or args.eval_only:
+            parser.error("Benchmark runs require fixed paths and do not support eval-only")
+        args.v3 = True
+        args.output_dir = PROJECT_ROOT / "artifacts" / "mode2_benchmark" / args.architecture
     if args.v3:
         args.manifest = args.manifest or DEFAULT_MANIFEST.with_name("mode2_v3_manifest.csv")
         args.output_dir = args.output_dir or DEFAULT_OUT_DIR.with_name("mode2_convnext_tiny_v3")
@@ -461,9 +469,11 @@ def main() -> None:
             return
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    best_ckpt_path = args.output_dir / "best_mode2_convnext_tiny.pt"
-    last_ckpt_path = args.output_dir / "last_mode2_convnext_tiny.pt"
+    best_ckpt_path = args.output_dir / f"best_mode2_convnext_{args.architecture}.pt"
+    last_ckpt_path = args.output_dir / f"last_mode2_convnext_{args.architecture}.pt"
 
+    if args.benchmark and (last_ckpt_path.exists() or (args.output_dir / "test_metrics.json").exists()):
+        raise FileExistsError("Benchmark output already exists. Archive it before another run.")
     if args.v3 and not args.eval_only and best_ckpt_path.exists():
         raise FileExistsError("Existing v3 checkpoint. Use --output-dir for another run.")
     if args.eval_only and best_ckpt_path.exists():
@@ -496,6 +506,7 @@ def main() -> None:
 
     model = build_mode2_model(
         num_classes=num_classes,
+        architecture=args.architecture,
         pretrained=not args.eval_only,
         dropout=args.dropout,
         stochastic_depth_prob=args.stochastic_depth,
@@ -551,7 +562,7 @@ def main() -> None:
             # Transition from Phase 1 (frozen) -> Phase 2 (full fine-tune + MixUp/CutMix + EMA)
             if args.freeze_epochs > 0 and epoch == args.freeze_epochs + 1:
                 print(
-                    f"\n[Epoch {epoch}] Unfreezing ConvNeXt-Tiny backbone for full fine-tuning (MixUp/CutMix + EMA active)..."
+                    f"\n[Epoch {epoch}] Unfreezing ConvNeXt-{args.architecture} backbone for full fine-tuning (MixUp/CutMix + EMA active)..."
                 )
                 set_backbone_trainable(model, trainable=True)
                 optimizer = torch.optim.AdamW(
@@ -659,6 +670,7 @@ def main() -> None:
             ckpt_payload = {
                 "epoch": epoch,
                 "source": chosen_source,
+                "architecture": args.architecture,
                 "model_state_dict": chosen_model.state_dict(),
                 "val_macro_f1": val_f1,
                 "val_acc": val_acc,
@@ -762,6 +774,26 @@ def main() -> None:
 
     torch.save(best_ckpt, best_ckpt_path)
 
+    if args.benchmark:
+        import hashlib
+        test_logits = test_logits_tta if args.tta else test_logits_single
+        benchmark_temp = temp_tta if args.tta else temp_single
+        probabilities = torch.as_tensor(test_logits).div(benchmark_temp).softmax(1)
+        confidence, predicted = probabilities.max(1)
+        pd.DataFrame({
+            "truth": test_targets, "prediction": predicted.cpu().numpy(),
+            "confidence": confidence.cpu().numpy(),
+        }).to_csv(args.output_dir / "paired.csv", index=False)
+        primary_metrics["benchmark"] = {
+            "architecture": args.architecture,
+            "manifest_sha256": hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
+            "parameters": sum(p.numel() for p in model.parameters()),
+            "class_names": class_names,
+            "peak_gpu_mib": torch.cuda.max_memory_allocated() / (1024 ** 2) if use_amp else None,
+            "training_settings": {k: v for k, v in vars(args).items()
+                                  if k not in {"benchmark", "architecture", "output_dir", "manifest",
+                                               "label_map", "check_only", "eval_only"}},
+        }
     with open(args.output_dir / "test_metrics.json", "w", encoding="utf-8") as f:
         json.dump(primary_metrics, f, indent=2)
 
@@ -783,7 +815,7 @@ def main() -> None:
     model.eval()
     example_inp = torch.randn(1, 3, args.img_size, args.img_size, device=device)
     traced = torch.jit.trace(model, example_inp)
-    ts_path = args.output_dir / "best_mode2_convnext_tiny.torchscript.pt"
+    ts_path = args.output_dir / f"best_mode2_convnext_{args.architecture}.torchscript.pt"
     traced.save(str(ts_path))
     print(f"Exported TorchScript model to {ts_path}")
 

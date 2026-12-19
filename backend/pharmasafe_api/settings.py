@@ -52,8 +52,8 @@ if ENVIRONMENT == "development":
     MODE2_VERSION = os.environ.get(
         "PHARMASAFE_DEV_MODE2", "v4" if mode2_candidate.is_file() else "v3"
     ).strip().lower()
-    if MODE2_VERSION not in {"v3", "v4"}:
-        raise ImproperlyConfigured("PHARMASAFE_DEV_MODE2 must be v3 or v4.")
+    if MODE2_VERSION not in {"v3", "v4", "v5.1", "v5.2"}:
+        raise ImproperlyConfigured("PHARMASAFE_DEV_MODE2 must be v3, v4, v5.1 or v5.2.")
 
 # Optional API key check (when set, all inference endpoints require X-API-Key header)
 PHARMASAFE_API_KEY = os.environ.get("PHARMASAFE_API_KEY", "").strip()

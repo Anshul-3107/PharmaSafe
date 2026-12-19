@@ -117,7 +117,7 @@ class PharmaSafeAPITests(APITestCase):
 
     def test_mode2_v4_object_rejection_preserves_red_flags(self):
         sample = PROJECT_ROOT / "datasets/mode2_ood/imagenette2-320/val/n03425413/ILSVRC2012_val_00000732.JPEG"
-        if settings.MODE2_VERSION != "v4" or not sample.exists():
+        if settings.MODE2_VERSION not in {"v4", "v5.1", "v5.2"} or not sample.exists():
             self.skipTest("Requires local V4 and Imagenette")
         response = self.client.post("/api/v1/mode2/analyze/", data={
             "image": _upload_image_bytes(str(sample)),
@@ -126,7 +126,7 @@ class PharmaSafeAPITests(APITestCase):
         }, format="multipart")
         self.assertEqual(response.status_code, 200)
         body = response.json()
-        self.assertEqual(body["model_version"], "v4")
+        self.assertEqual(body["model_version"], settings.MODE2_VERSION)
         self.assertEqual(body["status"], "retake_required")
         self.assertIn("skin photo", " ".join(body["quality"]["blocking_reasons"]))
         self.assertIsNone(body["top1"])

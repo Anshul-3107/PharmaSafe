@@ -5,6 +5,7 @@ import '../models/triage_models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pharma_widgets.dart';
+import '../services/report_export.dart';
 
 class HistoryDetailScreen extends StatelessWidget {
   const HistoryDetailScreen({super.key, required this.record});
@@ -55,6 +56,12 @@ class HistoryDetailScreen extends StatelessWidget {
         flexibleSpace: const GlassHeader(),
         title: Text(modeTitle),
         actions: [
+          if (Theme.of(context).platform == TargetPlatform.android)
+            IconButton(
+              tooltip: 'Export PDF',
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              onPressed: () => exportReport(context, record),
+            ),
           IconButton(
             tooltip: 'Delete check',
             icon: const Icon(Icons.delete_outline_rounded),

@@ -8,7 +8,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torchvision.models import ConvNeXt_Tiny_Weights, convnext_tiny
+from torchvision.models import ConvNeXt_Small_Weights, ConvNeXt_Tiny_Weights, convnext_small, convnext_tiny
 
 
 def build_mode2_model(
@@ -16,9 +16,14 @@ def build_mode2_model(
     pretrained: bool = True,
     dropout: float = 0.4,
     stochastic_depth_prob: float = 0.3,
+    architecture: str = "tiny",
 ) -> nn.Module:
-    weights = ConvNeXt_Tiny_Weights.IMAGENET1K_V1 if pretrained else None
-    model = convnext_tiny(weights=weights, stochastic_depth_prob=stochastic_depth_prob)
+    builders = {
+        "tiny": (convnext_tiny, ConvNeXt_Tiny_Weights.IMAGENET1K_V1),
+        "small": (convnext_small, ConvNeXt_Small_Weights.IMAGENET1K_V1),
+    }
+    builder, weights = builders[architecture]
+    model = builder(weights=weights if pretrained else None, stochastic_depth_prob=stochastic_depth_prob)
 
     in_features = model.classifier[2].in_features  # 768
     model.classifier[2] = nn.Sequential(

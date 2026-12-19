@@ -1,4 +1,5 @@
 {
+  "artifacts/mode2_gate_v52/best.pt": "6a879445d87205e9b32746ca5e97bed21e585c64a5e4337e23b7afd499fc2ab4",
   "artifacts/mode2_convnext_tiny_v4/candidate.json": "8ea9857d5ad0a0a9d168c4c00f1a90791462fb569219436e8fa2faff21317952",
   "artifacts/mode1_symptom_triage/best_mode1_triage.joblib": "b090d35dd10cc133ac62f2f3ee556caec11d22d1f55b63424bd924e5b7608a2d",
   "artifacts/mode1_symptom_triage_v4/best_mode1_triage.joblib": "c585094d0de3a3c4fd1c38edd4b19ab54a80085a0897fd7110505d764b3afd20",

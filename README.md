@@ -88,6 +88,8 @@ The [V4 experiment][experiment] compared two feature weights each for [MiniLM][m
 
 ### Skin & Wound V4 experiment
 
+At runtime both skin model versions request a retake below 60% confidence. A separate ImageNet check for laptops and keyboards uses the SHA-256 verified local Torch Hub checkpoint `checkpoints/convnext_tiny-983f1562.pth`. If absent, the server logs a warning and continues without computer recognition. An invalid checkpoint fails verification. The 35% combined computer score threshold is experimental. Historical comparison metrics below predate both runtime checks.
+
 Production stays on V3. Development selects V4 when the local candidate exists. Set `$env:PHARMASAFE_DEV_MODE2="v3"` before starting Django to revert. V4 always uses both image orientations and requires a matching SHA-256 pin in `services/model_hashes.json`. A changed candidate fails verification until reviewed.
 
 Rebuilding the candidate needs the original V3 images, split manifest and verified checkpoint. From the project root in the activated environment, run the check, download [Imagenette](https://github.com/fastai/imagenette) once, then train and compare.

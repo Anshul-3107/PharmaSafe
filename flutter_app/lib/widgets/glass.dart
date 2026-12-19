@@ -54,35 +54,22 @@ class GlassHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final opaque = MediaQuery.highContrastOf(context);
-    final pane = DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor.withValues(
-          alpha: opaque ? 1 : .84,
-        ),
-        border: Border(
-          bottom: BorderSide(color: theme.dividerColor, width: .5),
+    return SizedBox.expand(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          border: Border(
+            bottom: BorderSide(color: theme.dividerColor, width: .5),
+          ),
         ),
       ),
-    );
-    return ClipRect(
-      child: opaque
-          ? pane
-          : BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: pane,
-            ),
     );
   }
 }
 
+// Scaffold reserves the status bar and toolbar above the scroll viewport.
 EdgeInsets sectionInsets(BuildContext context, double gap) =>
-    EdgeInsets.fromLTRB(
-      16,
-      MediaQuery.paddingOf(context).top + kToolbarHeight + gap,
-      16,
-      32,
-    );
+    EdgeInsets.fromLTRB(16, gap, 16, 32 + MediaQuery.paddingOf(context).bottom);
 
 Future<T?> showGlassSheet<T>({
   required BuildContext context,

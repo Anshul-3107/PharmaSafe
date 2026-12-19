@@ -99,7 +99,7 @@ void main() {
         350,
         scrollable: scroll,
       );
-      await tester.enterText(find.byType(TextField), 'itchy rash');
+      await tester.enterText(find.byType(TextField), 'fever');
       await tester.pumpAndSettle();
       Future<void> tap(Finder target) async {
         await tester.ensureVisible(target);
@@ -110,10 +110,16 @@ void main() {
 
       final review = find.text('Review related symptoms (optional)');
       await tap(review);
-      await tap(find.byKey(const ValueKey('detail-fever')));
+      final ring = find.byKey(const ValueKey('detail-ring_border'));
+      expect(ring, findsNothing);
+      await tap(find.byKey(const ValueKey('detail-itchy')));
+      expect(ring, findsOneWidget);
       await tap(find.text('Cancel'));
       await tap(review);
-      await tap(find.byKey(const ValueKey('detail-ring_border')));
+      expect(ring, findsNothing);
+      await tap(find.byKey(const ValueKey('detail-itchy')));
+      await tap(ring);
+      await tap(find.byKey(const ValueKey('detail-itchy')));
       await tap(find.byKey(const ValueKey('detail-scaly_flaky')));
       await tap(find.text('Apply details'));
       expect(state.requests, isEmpty);

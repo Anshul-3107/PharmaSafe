@@ -96,6 +96,21 @@ class _Mode1ScreenState extends State<Mode1Screen> {
       showDragHandle: true,
       builder: (sheet) => StatefulBuilder(
         builder: (context, update) {
+          // Keep initial questions available while answers reveal new topics.
+          final prompts = {
+            for (final q in [
+              ...questions,
+              ...symptomQuestions(_textCtrl.text, draft),
+            ])
+              if (q.options.any(catalog.containsKey)) q.title: q,
+          };
+          // Answers must remain editable if their parent prompt disappears.
+          final remaining = draft.difference(_selectedChips)
+            ..removeAll(prompts.values.expand((q) => q.options));
+          if (remaining.isNotEmpty) {
+            const title = 'Other details you selected';
+            prompts[title] = (title: title, options: remaining.toList());
+          }
           return SafeArea(
             top: false,
             child: ConstrainedBox(
@@ -121,7 +136,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
                             const Text(
                               'Select only what you’ve noticed. Leave anything you’re unsure about blank.',
                             ),
-                            for (final question in questions) ...[
+                            for (final question in prompts.values) ...[
                               const SizedBox(height: 16),
                               Text(
                                 question.title,

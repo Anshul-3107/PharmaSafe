@@ -113,7 +113,7 @@ class SectionScaffold extends StatelessWidget {
       data: theme.copyWith(
         colorScheme: scheme,
         appBarTheme: theme.appBarTheme.copyWith(
-          backgroundColor: Colors.transparent,
+          backgroundColor: theme.scaffoldBackgroundColor,
           foregroundColor: accent,
           titleTextStyle: theme.appBarTheme.titleTextStyle?.copyWith(
             color: accent,
@@ -135,7 +135,7 @@ class SectionScaffold extends StatelessWidget {
           ),
         ),
       ),
-      child: Scaffold(extendBodyBehindAppBar: true, appBar: appBar, body: body),
+      child: Scaffold(appBar: appBar, body: body),
     );
   }
 }
@@ -800,8 +800,10 @@ class QualityRetakeCard extends StatelessWidget {
     super.key,
     required this.quality,
     required this.onRetake,
+    this.irrelevant = false,
   });
 
+  final bool irrelevant;
   final ImageQualityReport quality;
   final VoidCallback onRetake;
 
@@ -841,7 +843,7 @@ class QualityRetakeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'CLEARER PHOTO NEEDED',
+                      irrelevant ? 'SCAN STOPPED' : 'CLEARER PHOTO NEEDED',
                       style: TextStyle(
                         color: pharma.urgentCare,
                         fontSize: 11.5,
@@ -850,9 +852,11 @@ class QualityRetakeCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
-                      'Quick Retake Checklist',
-                      style: TextStyle(
+                    Text(
+                      irrelevant
+                          ? 'Irrelevant image'
+                          : 'Quick Retake Checklist',
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                       ),
@@ -863,51 +867,55 @@ class QualityRetakeCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          ...quality.blockingReasons.map(
-            (reason) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.error_outline_rounded,
-                    size: 18,
-                    color: pharma.urgentCare,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      reason,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.35,
-                        color: cs.onSurface,
+          if (irrelevant)
+            const Text('Please upload a clear close-up of the affected skin.')
+          else ...[
+            ...quality.blockingReasons.map(
+              (reason) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: pharma.urgentCare,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        reason,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.35,
+                          color: cs.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _StatBadge(
-                label: 'Size',
-                value: '${quality.width}x${quality.height}',
-              ),
-              _StatBadge(
-                label: 'Sharpness',
-                value: quality.blurScore.toStringAsFixed(0),
-              ),
-              _StatBadge(
-                label: 'Brightness',
-                value: quality.meanBrightness.toStringAsFixed(0),
-              ),
-            ],
-          ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _StatBadge(
+                  label: 'Size',
+                  value: '${quality.width}x${quality.height}',
+                ),
+                _StatBadge(
+                  label: 'Sharpness',
+                  value: quality.blurScore.toStringAsFixed(0),
+                ),
+                _StatBadge(
+                  label: 'Brightness',
+                  value: quality.meanBrightness.toStringAsFixed(0),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
@@ -918,7 +926,11 @@ class QualityRetakeCard extends StatelessWidget {
                 foregroundColor: Colors.white,
               ),
               icon: const Icon(Icons.photo_camera_rounded),
-              label: const Text('Retake / Choose Clearer Photo'),
+              label: Text(
+                irrelevant
+                    ? 'Choose another photo'
+                    : 'Retake / Choose Clearer Photo',
+              ),
             ),
           ),
         ],
@@ -975,6 +987,7 @@ class GradCamViewerCard extends StatefulWidget {
 
 class _GradCamViewerCardState extends State<GradCamViewerCard> {
   bool _showHeatmap = true;
+  double _strength = 1;
 
   @override
   Widget build(BuildContext context) {
@@ -1002,11 +1015,13 @@ class _GradCamViewerCardState extends State<GradCamViewerCard> {
                       size: 20,
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'Where the AI Focused',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
+                    const Flexible(
+                      child: Text(
+                        'Where the AI Focused',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -1034,11 +1049,24 @@ class _GradCamViewerCardState extends State<GradCamViewerCard> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.memory(
-                      _showHeatmap ? widget.gradcamBytes : widget.originalBytes,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
+                    // Match the 1.12x center crop in services/gradcam_utils.py.
+                    ClipRect(
+                      child: Transform.scale(
+                        scale: 1.12,
+                        child: Image.memory(
+                          widget.originalBytes,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
                     ),
+                    if (_showHeatmap)
+                      Opacity(
+                        opacity: _strength,
+                        child: Image.memory(
+                          widget.gradcamBytes,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
                     Positioned(
                       left: 10,
                       bottom: 10,
@@ -1052,7 +1080,7 @@ class _GradCamViewerCardState extends State<GradCamViewerCard> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          _showHeatmap ? widget.caption : 'Original Photo',
+                          _showHeatmap ? widget.caption : 'Model crop',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12,
@@ -1065,9 +1093,24 @@ class _GradCamViewerCardState extends State<GradCamViewerCard> {
                 ),
               ),
             ),
+            if (_showHeatmap)
+              Row(
+                children: [
+                  const Text('Overlay'),
+                  Expanded(
+                    child: Slider(
+                      value: _strength,
+                      semanticFormatterCallback: (v) =>
+                          '${(100 * v).round()} percent overlay',
+                      onChanged: (v) => setState(() => _strength = v),
+                    ),
+                  ),
+                  Text('${(_strength * 100).round()}%'),
+                ],
+              ),
             const SizedBox(height: 8),
             Text(
-              'Warm red/yellow zones highlight visual regions influencing the screening model.',
+              'Warm colors show regions that influenced this model view. They do not mark the boundaries or severity of a condition.',
               style: TextStyle(fontSize: 12.5, color: pharma.textMuted),
             ),
             if (cs.brightness == Brightness.dark) const SizedBox.shrink(),

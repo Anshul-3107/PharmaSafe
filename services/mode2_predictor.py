@@ -1,12 +1,12 @@
 """
 Production inference engine for PharmaSafe Mode 2 v2
-(Medical Skin & Wound Care — ConvNeXt-Tiny, 17 classes).
+(Medical Skin & Wound Care â€” ConvNeXt-Tiny, 17 classes).
 
 Features:
   - Reads pinned production config from D:/PharmaSafe/artifacts/production_models.json
   - Photo quality gate (blur, exposure, resolution, skin presence)
   - Exact evaluation preprocessing + 2-view horizontal-flip TTA + temperature scaling
-  - Confidence gating (< 0.60 "uncertain", 0.60-0.70 moderate, >= 0.70 confident)
+  - Confidence gating (< 0.60 retake, 0.60-0.70 moderate, >= 0.70 confident)
   - Optional ConvNeXtGradCAM overlay (returned as base64 PNG and/or PIL Image)
   - Clinical triage, contagiousness, OTC safety, and red-flag escalation
 """
@@ -23,6 +23,7 @@ import torch.nn.functional as F
 from PIL import Image, ImageOps
 from torchvision import transforms
 
+from .computer_photo_check import ComputerPhotoCheck
 from .integrity import IntegrityError, verified_file
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +46,8 @@ class Mode2Predictor:
         device: str | torch.device | None = None,
         enable_gradcam: bool = True,
         use_v4: bool = False,
+        use_hybrid: bool = False,
+        use_skin_gate: bool = False,
     ) -> None:
         with verified_file(registry_path) as f:
             registry = json.load(f)
@@ -86,6 +89,22 @@ class Mode2Predictor:
         self.enable_gradcam = enable_gradcam
         self._gradcam: ConvNeXtGradCAM | None = None
 
+        self.computer_check = ComputerPhotoCheck(self.device)
+        self.skin_gate = None
+        if use_skin_gate:
+            if not use_hybrid:
+                raise IntegrityError("V5.2 requires hybrid validation")
+            from .skin_gate import SkinGate
+            self.skin_gate = SkinGate(self.device)
+        self.semantic_gate = None
+        if use_hybrid:
+            if not use_v4 or self.computer_check.model is None:
+                raise IntegrityError("Hybrid validation requires V4 and verified ImageNet weights")
+            try:
+                from ml.mode2.semantic_gate import SemanticGate
+                self.semantic_gate = SemanticGate(self.device)
+            except (ImportError, OSError, ValueError) as exc:
+                raise IntegrityError("Hybrid validation assets unavailable") from exc
         self.adapter = None
         if use_v4:
             path = self.project_root / "artifacts/mode2_convnext_tiny_v4/candidate.json"
@@ -93,7 +112,7 @@ class Mode2Predictor:
             if adapter["base"] != cfg or self.class_names[-1] != "healthy_skin":
                 raise IntegrityError("Mode 2 V4 requires the matching V3 backbone")
             self.adapter = adapter
-            self.version = "v4"
+            self.version = "v5.2" if use_skin_gate else ("v5.1" if use_hybrid else "v4")
             self.temperature_tta = adapter["temperature"]
             self.weights = torch.tensor([adapter[k]["weights"] for k in ("skin", "healthy")],
                                         dtype=torch.float64, device=self.device)
@@ -122,20 +141,49 @@ class Mode2Predictor:
     def _encode(self, x):
         return self.model.classifier[:2](self.model.avgpool(self.model.features(x)))
 
-    def _adapt(self, features):
+    def _scores(self, features):
+        return F.linear(F.normalize(features.double()), self.weights, self.offset)
+
+    def _adapt(self, features, scores=None):
         # Same normalized features and healthy-vs-rest odds as train_v4.
         a = self.adapter
-        scores = F.linear(F.normalize(features.double()), self.weights, self.offset)
+        if scores is None:
+            scores = self._scores(features)
         logits = self.model.classifier[2](features)
         rest = logits[:, :-1]
         healthy = logits[:, -1]
         if a["weight"]:
             target = scores[:, 1] + torch.logsumexp(rest, dim=1)
             healthy = (healthy + a["weight"] * (target - healthy) + a["bias"]).float()
-        return torch.cat((rest, healthy[:, None]), dim=1), scores[0, 0]
+        return torch.cat((rest, healthy[:, None]), dim=1), scores[:, 0]
 
     def _cam_logits(self, x):
         return self._adapt(self._encode(x))[0]
+
+    def _retake(self, quality, flags, reason, message=None):
+        quality.passed = False
+        quality.quality_grade = "poor"
+        if message:
+            quality.blocking_reasons.insert(0, message)
+        triage = build_triage_recommendation(
+            predicted_label="uncertain", status="retake_required",
+            top1_prob=0.0, reported_red_flags=flags,
+        )
+        # Retain explicit symptom escalation only. No image-based recommendations.
+        triage.update(
+            guidance_key="retake_required", category="unassessed",
+            display_name="Reported warning signs" if triage["urgency_escalated"] else "Photo not assessed",
+            contagious=None, contagious_note="", first_aid_and_care=[],
+            otc_guidance=[], do_not_do=[], red_flags=[],
+        )
+        if not triage["urgency_escalated"]:
+            triage["urgency"] = "unassessed"
+        return {
+            "mode": "mode2", "model_version": self.version,
+            "status": "retake_required", "reason": reason, "quality": quality.to_dict(),
+            "predictions": [], "top3_differential": [], "top1": None,
+            "triage": triage, "gradcam_overlay_png_base64": None,
+        }
 
     def predict(
         self,
@@ -156,45 +204,61 @@ class Mode2Predictor:
         v4 = self.adapter is not None
         tta_enabled = v4 or (self.tta_hflip if use_tta is None else use_tta)
         temp = self.temperature_tta if tta_enabled else self.temperature_single
-        rejected = not quality.passed and not skip_quality_gate
-        if not rejected:
-            x = self.eval_tf(pil_img).unsqueeze(0).to(self.device)
-            with torch.no_grad():
-                if v4:
-                    features = (self._encode(x) + self._encode(x.flip(3))) / 2
-                    logits, relevance = self._adapt(features)
-                    if not relevance.item() >= self.adapter["threshold"]:
-                        rejected = True
-                        quality.passed = False
-                        quality.quality_grade = "poor"
-                        quality.blocking_reasons.append(
-                            "Could not confirm this is a skin photo. Center the affected skin "
-                            "in the frame and retake the photo in indirect light."
-                        )
-                else:
-                    logits = self.model(x)
-                    if tta_enabled:
-                        logits = (logits + self.model(x.flip(3))) / 2
+        if self.semantic_gate is not None and not quality.passed:
+            return self._retake(quality, reported_red_flags, "image_quality")
+        if self.skin_gate is not None and not self.skin_gate(pil_img):
+            return self._retake(
+                quality, reported_red_flags, "unsupported_photo",
+                "Irrelevant image. Please upload a clear close-up skin photo with the affected area centered.",
+            )
+        peak = None
+        if self.semantic_gate is not None:
+            computer, peak = self.computer_check.inspect(pil_img)
+        else:
+            computer = min(pil_img.size) >= 96 and self.computer_check(pil_img)
+        if computer:
+            return self._retake(
+                quality, reported_red_flags, "computer_photo",
+                "This looks like a laptop or keyboard. Upload a close-up skin photo "
+                "with the affected area centered.",
+            )
+        if not quality.passed and not skip_quality_gate:
+            return self._retake(quality, reported_red_flags, "image_quality")
 
-        if rejected:
-            return {
-                "mode": "mode2",
-                "model_version": self.version,
-                "status": "retake_required",
-                "quality": quality.to_dict(),
-                "predictions": [],
-                "top3_differential": [],
-                "top1": None,
-                "triage": build_triage_recommendation(
-                    predicted_label="uncertain",
-                    status="uncertain",
-                    top1_prob=0.0,
-                    reported_red_flags=reported_red_flags,
-                ),
-                "gradcam_overlay_png_base64": None,
-            }
+        x = self.eval_tf(pil_img).unsqueeze(0).to(self.device)
+        with torch.no_grad():
+            if v4:
+                features = (self._encode(x) + self._encode(x.flip(3))) / 2
+                scores = self._scores(features)
+                relevance = scores[0, 0].item()
+                if not relevance >= self.adapter["threshold"]:
+                    return self._retake(
+                        quality, reported_red_flags, "unsupported_photo",
+                        "Could not confirm this is a skin photo. Center the affected skin "
+                        "in the frame and retake the photo in indirect light.",
+                    )
+                if self.semantic_gate is not None:
+                    from ml.mode2.hybrid_rules import HYBRID_RULE, needs_check
+                    if peak is None or not 0 <= peak <= 1:
+                        raise IntegrityError("Missing object relevance signal")
+                    if needs_check(relevance, peak, HYBRID_RULE) and not self.semantic_gate([pil_img]).item():
+                        return self._retake(
+                            quality, reported_red_flags, "insufficient_skin",
+                            "Irrelevant image. Upload a clear close-up of the affected skin.",
+                        )
+                logits, _ = self._adapt(features, scores)
+            else:
+                logits = self.model(x)
+                if tta_enabled:
+                    logits = (logits + self.model(x.flip(3))) / 2
 
         probs = F.softmax(logits.float() / temp, dim=1).squeeze(0).cpu()
+        if not probs.max().item() >= self.uncertain_threshold:
+            return self._retake(
+                quality, reported_red_flags, "inconclusive",
+                "No reliable visual match. Retake a close-up of the affected skin in even light. "
+                "If you are concerned about symptoms, seek professional advice.",
+            )
 
         top_probs, top_indices = torch.topk(probs, k=min(3, self.num_classes))
         top3 = [
@@ -209,9 +273,7 @@ class Mode2Predictor:
         top1_label = top3[0]["label"]
         top1_prob = top3[0]["probability"]
 
-        if top1_prob < self.uncertain_threshold:
-            status = "uncertain"
-        elif top1_prob < self.high_conf_threshold:
+        if top1_prob < self.high_conf_threshold:
             status = "moderate_confidence"
         else:
             status = "confident"

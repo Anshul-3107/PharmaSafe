@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pharma_widgets.dart';
 import 'history_detail_screen.dart';
+import 'progress_screen.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -21,8 +22,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final cs = Theme.of(context).colorScheme;
-    final headerColor =
-        cs.brightness == Brightness.dark ? Colors.white : cs.onSurface;
+    final headerColor = cs.brightness == Brightness.dark
+        ? Colors.white
+        : cs.onSurface;
     final pharma = context.pharma;
 
     final records = state.history.where(
@@ -62,6 +64,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: Text(
               'Saved on this device. Tap a check to see the details.',
               style: TextStyle(fontSize: 13, color: pharma.textMuted),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.insights_rounded),
+            title: const Text('Skin progress'),
+            subtitle: const Text('Compare saved skincare scores'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ProgressScreen()),
             ),
           ),
           if (state.history.isNotEmpty) ...[

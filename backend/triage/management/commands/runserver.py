@@ -23,7 +23,7 @@ class Command(StaticServer):
                 get_mode2_predictor()
             except IntegrityError as exc:
                 raise CommandError(
-                    "Verify the Mode 2 candidate and backbone, or set PHARMASAFE_DEV_MODE2=v3 and restart."
+                    "Verify Mode 2 assets including CLIPSeg for V5.1/V5.2 and MobileNet for V5.2, or set PHARMASAFE_DEV_MODE2=v3 and restart."
                 ) from exc
         return handler
 

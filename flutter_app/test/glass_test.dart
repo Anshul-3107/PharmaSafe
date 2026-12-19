@@ -41,17 +41,24 @@ void main() {
         tester.getTopLeft(find.byType(TextButton)).dy,
         greaterThan(tester.getBottomLeft(header).dy),
       );
-      expect(find.byType(BackdropFilter), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(ListView)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.byType(AppBar)).dy),
+      );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(find.text('Choose photo'), findsOneWidget);
-      expect(find.byType(BackdropFilter), findsNWidgets(2));
+      expect(find.byType(BackdropFilter), findsOneWidget);
       Navigator.pop(tester.element(find.text('Choose photo')));
       await tester.pumpAndSettle();
       final origin = tester.getTopLeft(header);
       await tester.drag(find.byType(ListView), const Offset(0, -180));
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(header), origin);
+      expect(
+        tester.getTopLeft(find.byType(ListView)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.byType(AppBar)).dy),
+      );
       expect(find.text('Title'), findsOneWidget);
     });
   }

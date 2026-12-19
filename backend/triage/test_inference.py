@@ -12,6 +12,31 @@ from .views import FusionAnalyzeView, Mode1TriageView, Mode2AnalyzeView, Mode3An
 
 
 class InferenceTests(SimpleTestCase):
+    @override_settings(ENVIRONMENT="development", MODE2_VERSION="v5.2")
+    def test_skin_gate_blocks_before_medical_inference(self):
+        from PIL import Image
+        from services.image_quality import assess_image_quality
+
+        self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v5.2")
+        predictor = model_registry.get_mode2_predictor()
+        image = Image.new("RGB", (320, 320))
+        quality = assess_image_quality(image)
+        quality.passed = True
+        with patch("services.mode2_predictor.assess_image_quality", return_value=quality), \
+                patch.object(predictor, "skin_gate", return_value=False) as gate, \
+                patch.object(predictor, "_encode") as encode, \
+                patch.object(predictor, "eval_tf") as transform:
+            result = predictor.predict(image, skip_quality_gate=True, reported_red_flags=["high_fever"])
+        gate.assert_called_once()
+        transform.assert_not_called()
+        encode.assert_not_called()
+        self.assertEqual(result["reason"], "unsupported_photo")
+        self.assertIsNone(result["top1"])
+        self.assertFalse(result["top3_differential"])
+        self.assertIsNone(result["gradcam_overlay_png_base64"])
+        self.assertTrue(result["triage"]["urgency_escalated"])
+        self.assertFalse(result["triage"]["otc_guidance"])
+
     @override_settings(ENVIRONMENT="production", MODE2_VERSION="v4")
     def test_mode2_production_stays_on_v3(self):
         self.assertFalse(model_registry.use_mode2_v4())
@@ -20,6 +45,74 @@ class InferenceTests(SimpleTestCase):
     @override_settings(ENVIRONMENT="development", MODE2_VERSION="v3")
     def test_mode2_explicit_rollback(self):
         self.assertFalse(model_registry.use_mode2_v4())
+
+    def test_computer_blocks_scan_even_with_quality_bypass(self):
+        from PIL import Image
+        predictor = model_registry.get_mode2_predictor()
+        with patch.object(predictor, "skin_gate", None), patch.object(predictor, "semantic_gate", None), \
+                patch.object(predictor, "computer_check", return_value=True) as check:
+            check.inspect.return_value = (True, .99)
+            result = predictor.predict(
+                Image.new("RGB", (320, 320)), skip_quality_gate=True,
+                reported_red_flags=["high_fever"],
+            )
+        self.assertEqual(result["reason"], "computer_photo")
+        self.assertIn("laptop", result["quality"]["blocking_reasons"][0])
+        self.assertTrue(result["triage"]["urgency_escalated"])
+        self.assertIsNone(result["gradcam_overlay_png_base64"])
+        self.assertFalse(result["triage"]["otc_guidance"])
+        self.assertFalse(result["top3_differential"])
+
+    def test_uncertain_photo_has_no_diagnosis_or_treatment(self):
+        from PIL import Image
+        predictor = model_registry.get_mode2_predictor()
+        probs = torch.tensor([[.193, .176, .161] + [.47 / 14] * 14])
+        with patch.object(predictor, "skin_gate", None), patch.object(predictor, "computer_check", return_value=False), \
+                patch.object(predictor, "semantic_gate", None), \
+                patch.object(predictor, "adapter", None), \
+                patch.object(predictor, "model", return_value=probs.log()):
+            result = predictor.predict(Image.new("RGB", (320, 320)), skip_quality_gate=True)
+        self.assertEqual(result["status"], "retake_required")
+        self.assertEqual(result["reason"], "inconclusive")
+        self.assertIsNone(result["top1"])
+        self.assertFalse(result["top3_differential"])
+        self.assertIsNone(result["gradcam_overlay_png_base64"])
+        self.assertFalse(result["triage"]["first_aid_and_care"])
+        self.assertFalse(result["triage"]["otc_guidance"])
+        self.assertFalse(result["triage"]["contagious_note"])
+
+    @override_settings(ENVIRONMENT="production", MODE2_VERSION="v5.1")
+    def test_production_ignores_hybrid_selection(self):
+        self.assertFalse(model_registry.use_mode2_v4())
+        self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v3")
+
+    @override_settings(ENVIRONMENT="development", MODE2_VERSION="v5.1")
+    def test_hybrid_rejection_precedes_disease_head(self):
+        from PIL import Image
+        from services.image_quality import assess_image_quality
+
+        self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v5.1")
+        predictor = model_registry.get_mode2_predictor()
+        image = Image.new("RGB", (320, 320))
+        quality = assess_image_quality(image)
+        quality.passed = True
+        quality.blocking_reasons.clear()
+        with patch("services.mode2_predictor.assess_image_quality", return_value=quality), \
+                patch.object(predictor, "skin_gate", None), \
+                patch.object(predictor, "adapter", {"threshold": -1.0}), \
+                patch.object(predictor, "semantic_gate", return_value=torch.tensor([False])) as gate, \
+                patch.object(predictor.computer_check, "inspect", return_value=(False, .91)), \
+                patch.object(predictor, "_encode", return_value=torch.ones(1, 2)), \
+                patch.object(predictor, "_scores", return_value=torch.tensor([[1., 0.]])), \
+                patch.object(predictor, "_adapt") as classify:
+            result = predictor.predict(image, reported_red_flags=["high_fever"])
+        gate.assert_called_once()
+        classify.assert_not_called()
+        self.assertEqual(result["reason"], "insufficient_skin")
+        self.assertTrue(result["triage"]["urgency_escalated"])
+        self.assertFalse(result["triage"]["otc_guidance"])
+        self.assertIsNone(result["top1"])
+        self.assertIsNone(result["gradcam_overlay_png_base64"])
 
     def test_bright_background_still_requires_retake(self):
         from PIL import Image

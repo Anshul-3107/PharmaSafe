@@ -524,6 +524,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                 ),
               QualityRetakeCard(
                 quality: _mode2Result!.quality,
+                irrelevant: _mode2Result!.isIrrelevantImage,
                 onRetake: _showSourceSheet,
               ),
             ] else ...[

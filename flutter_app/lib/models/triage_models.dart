@@ -349,6 +349,14 @@ class Mode2Response {
 
   bool get isRetakeRequired => status == 'retake_required' || !quality.passed;
 
+  bool get isIrrelevantImage =>
+      isRetakeRequired &&
+      const {
+        'computer_photo',
+        'unsupported_photo',
+        'insufficient_skin',
+      }.contains(rawJson?['reason']);
+
   Uint8List? get gradcamBytes {
     final raw = gradcamOverlayPngBase64;
     if (raw == null || raw.isEmpty) return null;

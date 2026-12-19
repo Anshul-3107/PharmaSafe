@@ -38,7 +38,7 @@ def use_v4() -> bool:
 
 
 def use_mode2_v4() -> bool:
-    return settings.ENVIRONMENT == "development" and settings.MODE2_VERSION == "v4"
+    return settings.ENVIRONMENT == "development" and settings.MODE2_VERSION in {"v4", "v5.1", "v5.2"}
 
 
 def get_active_manifest() -> dict[str, Any]:
@@ -51,7 +51,14 @@ def get_active_manifest() -> dict[str, Any]:
             metrics_path="artifacts/mode1_symptom_triage_v4/test_metrics.json",
         )
     if use_mode2_v4():
-        manifest["mode2"].update(version="v4", metrics_path="artifacts/mode2_convnext_tiny_v4/comparison.json")
+        manifest["mode2"].update(
+            version=settings.MODE2_VERSION,
+            metrics_path=("artifacts/mode2_gate_v52/report.json"
+                          if settings.MODE2_VERSION == "v5.2"
+                          else "artifacts/mode2_validation_v5/hybrid_comparison.json"
+                          if settings.MODE2_VERSION == "v5.1"
+                          else "artifacts/mode2_convnext_tiny_v4/comparison.json"),
+        )
     return manifest
 
 
@@ -91,7 +98,9 @@ def get_mode2_predictor() -> Mode2Predictor:
         with _vision_init_lock:
             if _mode2_predictor is None:
                 _mode2_predictor = Mode2Predictor(
-                    registry_path=REGISTRY_PATH, enable_gradcam=True, use_v4=use_mode2_v4()
+                    registry_path=REGISTRY_PATH, enable_gradcam=True, use_v4=use_mode2_v4(),
+                    use_hybrid=use_mode2_v4() and settings.MODE2_VERSION in {"v5.1", "v5.2"},
+                    use_skin_gate=use_mode2_v4() and settings.MODE2_VERSION == "v5.2",
                 )
     return _mode2_predictor
 

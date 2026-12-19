@@ -37,3 +37,7 @@ PharmaSafe_Codex_Handoff_Report.pdf
 data/processed/mode2_v3_manifest.csv
 artifacts/mode2_v2_v3_paired.csv
 artifacts/mode2_convnext_tiny_v4/candidate.json
+artifacts/mode2_validation_v5/
+artifacts/mode2_benchmark/
+
+/artifacts/mode2_gate_v52/
