@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/api_client.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import 'privacy_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.onSuccess});
@@ -28,6 +29,13 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> submit() async {
     if (busy) return;
+    if (AppState.defaultBaseUrl.isEmpty) {
+      setState(
+        () => error =
+            'This preview has no server configured. Sign-in is unavailable.',
+      );
+      return;
+    }
     if (!RegExp(r'^[a-zA-Z0-9_.-]{3,40}$').hasMatch(name.text.trim())) {
       setState(
         () => error = 'Use 3 to 40 letters, numbers, dots, underscores or hyphens for your username.',
@@ -193,6 +201,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             : 'Create account',
                       ),
                     ),
+                    const PrivacyButton(),
                   ],
                 ),
               ),

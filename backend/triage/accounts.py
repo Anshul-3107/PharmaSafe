@@ -72,3 +72,22 @@ class Logout(APIView):
     def post(self, request):
         MobileSession.objects.filter(user=request.user, digest=request.auth.digest).update(digest=None)
         return Response(status=204)
+
+
+class DeleteAccount(APIView):
+    throttle_scope = "delete_account"
+    parser_classes = [JSONParser]
+
+    @transaction.atomic
+    def post(self, request):
+        password = request.data.get("password") if isinstance(request.data, dict) else None
+        session = MobileSession.objects.select_for_update().select_related("user").filter(
+            pk=request.auth.pk, digest=request.auth.digest, user=request.user,
+            expires_at__gt=timezone.now(),
+        ).first()
+        if (session is None or session.user.is_staff or session.user.is_superuser
+                or not isinstance(password, str) or not 1 <= len(password) <= 256
+                or not session.user.check_password(password)):
+            return Response({"message": "Could not confirm account password."}, status=400)
+        session.user.delete()
+        return Response({"deleted": True}, headers={"Cache-Control": "no-store"})

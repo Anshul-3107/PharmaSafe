@@ -34,11 +34,11 @@ _mode3_predictor: Mode3Predictor | None = None
 
 
 def use_v4() -> bool:
-    return settings.ENVIRONMENT == "development" and settings.MODE1_VERSION == "v4"
+    return settings.MODE1_VERSION == "v4"
 
 
 def use_mode2_v4() -> bool:
-    return settings.ENVIRONMENT == "development" and settings.MODE2_VERSION in {"v4", "v5.1", "v5.2"}
+    return settings.MODE2_VERSION in {"v4", "v5.1", "v5.2"}
 
 
 def get_active_manifest() -> dict[str, Any]:

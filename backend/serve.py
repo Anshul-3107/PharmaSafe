@@ -14,6 +14,10 @@ def main():
 
     call_command("check", deploy=True, fail_level="WARNING")
     call_command("migrate", check_unapplied=True, interactive=False)
+    from triage.model_registry import get_mode1_engine, get_mode2_predictor, get_mode3_predictor
+    get_mode1_engine()
+    get_mode2_predictor()
+    get_mode3_predictor()
     serve(
         application, host="127.0.0.1", port=8081, threads=12,
         trusted_proxy="127.0.0.1", trusted_proxy_count=1,

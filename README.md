@@ -101,10 +101,10 @@ How much does the classifier depend on users selecting symptom chips? On the **3
 
 | Version | Approach | Top-1 | Top-3 | Macro F1 | Text only |
 | --- | --- | ---: | ---: | ---: | ---: |
-| V1 · production | TF-IDF and logistic regression | 68.61% | 87.48% | 0.6381 | 45.00% |
+| V1 · baseline | TF-IDF and logistic regression | 68.61% | 87.48% | 0.6381 | 45.00% |
 | [V2][v2] | Training with missing inputs | 70.95% | 91.82% | 0.7153 | 56.25% |
 | [V3][v3] | Latent semantic analysis and temperature scaling | 71.29% | 90.65% | 0.7219 | 55.94% |
-| [V4][v4] · development | MiniLM embeddings, TF-IDF and structured inputs | **71.62%** | **92.49%** | **0.7484** | **57.50%** |
+| [V4][v4] · default | MiniLM embeddings, TF-IDF and structured inputs | **71.62%** | **92.49%** | **0.7484** | **57.50%** |
 
 The [V4 experiment][experiment] compared two feature weights each for [MiniLM][mini] and [PubMedBERT][pubmed]. MiniLM won on validation. Top-3 accuracy counts cases where the reference label appeared anywhere in the first three suggestions.
 
@@ -150,8 +150,8 @@ For an NVIDIA GPU with a CUDA 13.0 compatible driver, replace `/whl/cpu` with `/
 
 | Service | Production | Local development |
 | --- | --- | --- |
-| Symptoms | V1 | V4 when the classifier is present. Requires [encoder dependencies](ml/mode1/requirements-v4.txt) and MiniLM in `datasets/mode1_v4/minilm`. |
-| Skin & wound | V3 | V4 when its candidate is present. V5.1 and V5.2 are opt-in. |
+| Symptoms | V4 | V4 with MiniLM in `datasets/mode1_v4/minilm` and the pinned classifier. |
+| Skin & wound | V5.2 | V5.2 with MobileNet, V4 adaptation, CLIPSeg and the V3 classifier. |
 | Skincare | V1 | V1 with a verified [YuNet face detector](services/face_gate.py). |
 
 Skincare Studio requires the local YuNet face detector. From the repository root, provision it once with the commands below. The backend checks its digest before loading it. A missing or modified detector prevents skincare analysis.
@@ -161,9 +161,9 @@ New-Item -ItemType Directory -Force datasets/mode2_ood
 curl.exe -fL https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx -o datasets/mode2_ood/yunet.onnx
 ```
 
-To enable [V5.2 skin validation](docs/mode2-validation.md) locally, set `$env:PHARMASAFE_DEV_MODE2='v5.2'` before starting Django. This requires the reviewed MobileNet checkpoint, V4 candidate, CLIPSeg model and ImageNet weights.
+Both environments use [V5.2 skin validation](docs/mode2-validation.md). Provision the reviewed MobileNet checkpoint, V4 candidate, CLIPSeg model and ImageNet weights before startup. The production worker loads all models before accepting traffic. Model settings describe the intended configuration. Public hosting is pending.
 
-For the previous hybrid pipeline, set `$env:PHARMASAFE_DEV_MODE2='v5.1'`. To use the production model versions locally, set `PHARMASAFE_DEV_MODE1` to `v1` and `PHARMASAFE_DEV_MODE2` to `v3`. Restart Django after changing versions.
+Use `PHARMASAFE_DEV_MODE1` and `PHARMASAFE_DEV_MODE2` for local overrides or the corresponding `PHARMASAFE_PROD_MODE1` and `PHARMASAFE_PROD_MODE2` for explicit production rollback. Previous versions include V1 for text and V3 for photos. Changing versions requires a restart and can disable newer photo checks.
 
 </details>
 
@@ -202,6 +202,8 @@ dart analyze lib test
 ```
 
 ## Privacy and security
+
+[Privacy policy and account deletion](flutter_app/assets/privacy.md) · Also available offline from Sign in and Settings.
 
 - **On the device** — History and saved routines use platform secure storage. Users can disable history or delete their saved records.
 - **During upload** — The app re-encodes image pixels and replaces the original filename. Photos are sent to the backend for analysis.

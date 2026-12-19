@@ -16,6 +16,7 @@ def runtime():
     from packaging.utils import canonicalize_name
 
     pending = "django djangorestframework django-cors-headers pillow numpy opencv-python-headless pandas scipy scikit-learn joblib torch torchvision waitress".split()
+    pending.extend(["transformers", "safetensors", "huggingface-hub"])
     found = {}
     while pending:
         name = canonicalize_name(pending.pop())

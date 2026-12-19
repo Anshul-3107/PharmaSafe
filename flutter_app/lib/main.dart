@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -51,9 +52,26 @@ class AccountGate extends StatefulWidget {
 class _AccountGateState extends State<AccountGate> {
   AppState? active;
   Timer? expiry;
+  final _previousFlutter = FlutterError.onError;
+  final _previousAsync = PlatformDispatcher.instance.onError;
+
+  @override
+  void initState() {
+    super.initState();
+    FlutterError.onError = (details) {
+      unawaited(active?.reportError(framework: true));
+      _previousFlutter?.call(details);
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      unawaited(active?.reportError(framework: false));
+      return _previousAsync?.call(error, stack) ?? false;
+    };
+  }
 
   @override
   void dispose() {
+    FlutterError.onError = _previousFlutter;
+    PlatformDispatcher.instance.onError = _previousAsync;
     expiry?.cancel();
     super.dispose();
   }

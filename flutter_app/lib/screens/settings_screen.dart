@@ -5,6 +5,8 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pharma_widgets.dart';
 import 'history_screen.dart';
+import 'privacy_screen.dart';
+import '../services/api_client.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -23,17 +25,16 @@ class SettingsScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final pharma = context.pharma;
     final historyCount = state.history.length;
-    final headerColor = cs.brightness == Brightness.dark ? Colors.white : cs.onSurface;
+    final headerColor = cs.brightness == Brightness.dark
+        ? Colors.white
+        : cs.onSurface;
 
     return SectionScaffold(
       accent: pharma.mode2Primary,
       appBar: AppBar(
         flexibleSpace: const GlassHeader(),
         foregroundColor: headerColor,
-        title: Text(
-          'Settings',
-          style: TextStyle(color: headerColor),
-        ),
+        title: Text('Settings', style: TextStyle(color: headerColor)),
       ),
       body: ListView(
         padding: sectionInsets(context, 8),
@@ -152,6 +153,22 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 SwitchListTile.adaptive(
+                  title: const Text('Share app error reports'),
+                  subtitle: const Text(
+                    'Send only the error category to PharmaSafe while signed in. No photos, answers or error messages.',
+                  ),
+                  value: state.diagnostics,
+                  onChanged: (enabled) async {
+                    try {
+                      await state.setDiagnostics(enabled);
+                    } catch (_) {
+                      if (context.mounted) _storageError(context);
+                    }
+                  },
+                ),
+                const PrivacyButton(),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
                   title: const Text('Save scan history'),
                   subtitle: const Text(
                     'Keep up to 30 checks for this account on this device. Turning this off keeps older checks.',
@@ -228,10 +245,118 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: cs.error),
+            icon: const Icon(Icons.person_remove_outlined),
+            label: const Text('Delete account'),
+            onPressed: () => showDialog<void>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => _DeleteAccount(state),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+class _DeleteAccount extends StatefulWidget {
+  const _DeleteAccount(this.account);
+  final AppState account;
+  @override
+  State<_DeleteAccount> createState() => _DeleteAccountState();
+}
+
+class _DeleteAccountState extends State<_DeleteAccount> {
+  final password = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> remove() async {
+    if (busy) return;
+    if (password.text.isEmpty) {
+      setState(() => error = 'Enter your current password.');
+      return;
+    }
+    setState(() {
+      error = null;
+      busy = true;
+    });
+    try {
+      final cleared = await widget.account.deleteAccount(password.text);
+      if (!cleared && mounted) {
+        password.clear();
+        setState(
+          () => error = 'Account deleted. Clear PharmaSafe storage in Android Settings to remove remaining local data.',
+        );
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      password.clear();
+      setState(() {
+        busy = false;
+        error = e.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: AlertDialog(
+      scrollable: true,
+      title: const Text('Permanently delete account?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'This removes the account for ${widget.account.username}, its session, and saved scans and routines on this device. Other devices and exported PDFs are unaffected. This cannot be undone.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: password,
+            enabled: !busy,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(labelText: 'Current password'),
+          ),
+          if (error != null)
+            Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+      actions: [
+        if (busy && error != null)
+          TextButton(
+            onPressed: widget.account.onExpired,
+            child: const Text('Sign out'),
+          )
+        else ...[
+          TextButton(
+            onPressed: busy ? null : () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: busy ? null : remove,
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: Text(busy ? 'Deleting…' : 'Delete permanently'),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {

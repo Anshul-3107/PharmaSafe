@@ -31,10 +31,67 @@ void _assertNeutralDarkColor(Color color, String label) {
   );
 }
 
+class _AccountState extends AppState {
+  _AccountState(this.handler, VoidCallback expire)
+    : super(
+        accountId: 'one',
+        username: 'one',
+        token: 'test',
+        onExpired: expire,
+      );
+  final Future<http.Response> Function(http.Request) handler;
+
+  @override
+  PharmaSafeApiClient get apiClient => PharmaSafeApiClient(
+    baseUrl: 'https://example.test/api/v1',
+    token: token,
+    httpClient: MockClient(handler),
+  );
+}
+
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Error reports require consent and contain a category only', () async {
+    var requests = 0;
+    final state = _AccountState((request) async {
+      requests++;
+      expect(request.url.path, '/api/v1/diagnostics/');
+      expect(jsonDecode(request.body), {'kind': 'framework'});
+      return http.Response('{}', 200);
+    }, () {});
+    await state.reportError(framework: false);
+    expect(requests, 0);
+    await state.setDiagnostics(true);
+    await state.reportError(framework: true);
+    await state.reportError(framework: false);
+    expect(requests, 1);
+  });
+
+  test('Deletion clears only the confirmed account and signs out', () async {
+    var expired = false;
+    const vault = FlutterSecureStorage();
+    await vault.write(key: 'pharmasafe_scan_history_one', value: '[]');
+    await vault.write(key: 'pharmasafe_scan_history_two', value: 'untouched');
+    final state = _AccountState((request) async {
+      expect(request.url.path, '/api/v1/auth/delete/');
+      return jsonDecode(request.body)['password'] == 'correct'
+          ? http.Response('{"deleted":true}', 200)
+          : http.Response('{}', 400);
+    }, () => expired = true);
+    await expectLater(
+      state.deleteAccount('wrong'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(expired, isFalse);
+    expect(await vault.read(key: 'pharmasafe_scan_history_one'), '[]');
+    expect(await state.deleteAccount('correct'), isTrue);
+    expect(expired, isTrue);
+    expect(await vault.read(key: 'pharmasafe_scan_history_one'), isNull);
+    expect(await vault.read(key: 'pharmasafe_scan_history_two'), 'untouched');
   });
 
   test('Transport blocks remote HTTP and disables redirects', () async {

@@ -259,6 +259,33 @@ class AccountTests(APITestCase):
     def account(self, action):
         return self.client.post(f"/api/v1/auth/{action}/", self.credentials, format="json")
 
+    def test_delete_account(self):
+        registered = self.account("register").json()
+        url = "/api/v1/auth/delete/"
+        self.assertEqual(self.client.post(url, self.credentials, format="json").status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + registered["token"])
+        other = get_user_model().objects.create_user(username="other")
+        self.assertEqual(self.client.post(url, {"password": "bad"}, format="json").status_code, 400)
+        self.assertEqual(self.client.post(url, {"username": "other", "password": self.credentials["password"]},
+                                          format="json").status_code, 200)
+        self.assertTrue(get_user_model().objects.filter(pk=other.pk).exists())
+        self.assertFalse(get_user_model().objects.filter(username="tester").exists())
+        self.assertFalse(MobileSession.objects.exists())
+        self.assertEqual(self.client.get("/api/v1/mode1/catalog/").status_code, 401)
+        self.assertEqual(self.account("login").status_code, 400)
+        self.assertNotEqual(self.account("register").json()["account_id"], registered["account_id"])
+
+    def test_diagnostics_allowlist(self):
+        url = "/api/v1/diagnostics/"
+        self.assertEqual(self.client.post(url, {"kind": "async"}, format="json").status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + self.account("register").json()["token"])
+        with self.assertLogs("pharmasafe.alerts") as logs:
+            for data in ({"kind": "private"}, {"kind": "async", "details": "private"}):
+                self.assertEqual(self.client.post(url, data, format="json").status_code, 400)
+            self.assertEqual(self.client.post(url, {"kind": "async"}, format="json").status_code, 200)
+        self.assertEqual(len(logs.output), 1)
+        self.assertNotIn("private", logs.output[0])
+
     def test_access(self):
         for path in ("mode1/triage", "mode2/analyze", "mode3/analyze", "fusion/analyze"):
             self.assertEqual(self.client.post(f"/api/v1/{path}/").status_code, 401)

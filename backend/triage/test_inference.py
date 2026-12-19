@@ -12,9 +12,30 @@ from .views import FusionAnalyzeView, Mode1TriageView, Mode2AnalyzeView, Mode3An
 
 
 class InferenceTests(SimpleTestCase):
+    def isolated_predictor(self):
+        """Exercise the real decision logic without requiring private weights in CI."""
+        from services.mode2_predictor import Mode2Predictor
+        from torchvision import transforms
+        p = Mode2Predictor.__new__(Mode2Predictor)
+        p.version = "v5.2"
+        p.device = "cpu"
+        p.img_size = 32
+        p.eval_tf = transforms.Compose([transforms.ToTensor(), torch.nn.Identity()])
+        p.tta_hflip = True
+        p.temperature_tta = p.temperature_single = 1.
+        p.uncertain_threshold = .6
+        p.high_conf_threshold = .7
+        p.class_names = [str(i) for i in range(16)] + ["healthy_skin"]
+        p.num_classes = len(p.class_names)
+        p.model = Mock()
+        p.adapter = {}
+        p.skin_gate = p.semantic_gate = None
+        p.computer_check = Mock()
+        return p
+
     def test_healthy_requires_base_and_full_frame_support(self):
         from PIL import Image
-        predictor = model_registry.get_mode2_predictor()
+        predictor = self.isolated_predictor()
         image = Image.new("RGB", (400, 300))
         features = torch.ones((1, 2))
         positive = torch.tensor([[0.] * 16 + [40.]])
@@ -44,7 +65,7 @@ class InferenceTests(SimpleTestCase):
 
     def test_reported_injury_prevents_healthy_result(self):
         from PIL import Image
-        predictor = model_registry.get_mode2_predictor()
+        predictor = self.isolated_predictor()
         logits = torch.tensor([[0.] * 16 + [20.]])
         with patch.object(predictor, "skin_gate", None), \
                 patch.object(predictor, "computer_check", return_value=False), \
@@ -78,7 +99,7 @@ class InferenceTests(SimpleTestCase):
         from services.image_quality import assess_image_quality
 
         self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v5.2")
-        predictor = model_registry.get_mode2_predictor()
+        predictor = self.isolated_predictor()
         image = Image.new("RGB", (320, 320))
         quality = assess_image_quality(image)
         quality.passed = True
@@ -97,8 +118,8 @@ class InferenceTests(SimpleTestCase):
         self.assertTrue(result["triage"]["urgency_escalated"])
         self.assertFalse(result["triage"]["otc_guidance"])
 
-    @override_settings(ENVIRONMENT="production", MODE2_VERSION="v4")
-    def test_mode2_production_stays_on_v3(self):
+    @override_settings(ENVIRONMENT="production", MODE2_VERSION="v3")
+    def test_mode2_production_rollback(self):
         self.assertFalse(model_registry.use_mode2_v4())
         self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v3")
 
@@ -108,7 +129,7 @@ class InferenceTests(SimpleTestCase):
 
     def test_computer_blocks_scan_even_with_quality_bypass(self):
         from PIL import Image
-        predictor = model_registry.get_mode2_predictor()
+        predictor = self.isolated_predictor()
         with patch.object(predictor, "skin_gate", None), patch.object(predictor, "semantic_gate", None), \
                 patch.object(predictor, "computer_check", return_value=True) as check:
             check.inspect.return_value = (True, .99)
@@ -125,7 +146,7 @@ class InferenceTests(SimpleTestCase):
 
     def test_uncertain_photo_has_no_diagnosis_or_treatment(self):
         from PIL import Image
-        predictor = model_registry.get_mode2_predictor()
+        predictor = self.isolated_predictor()
         probs = torch.tensor([[.193, .176, .161] + [.47 / 14] * 14])
         with patch.object(predictor, "skin_gate", None), patch.object(predictor, "computer_check", return_value=False), \
                 patch.object(predictor, "semantic_gate", None), \
@@ -141,10 +162,13 @@ class InferenceTests(SimpleTestCase):
         self.assertFalse(result["triage"]["otc_guidance"])
         self.assertFalse(result["triage"]["contagious_note"])
 
-    @override_settings(ENVIRONMENT="production", MODE2_VERSION="v5.1")
-    def test_production_ignores_hybrid_selection(self):
-        self.assertFalse(model_registry.use_mode2_v4())
-        self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v3")
+    @override_settings(ENVIRONMENT="production", MODE2_VERSION="v5.2")
+    def test_production_uses_skin_gate(self):
+        self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v5.2")
+        with patch.object(model_registry, "_mode2_predictor", None), patch.object(model_registry, "Mode2Predictor") as ctor:
+            model_registry.get_mode2_predictor()
+            self.assertTrue(ctor.call_args.kwargs["use_skin_gate"])
+            self.assertTrue(ctor.call_args.kwargs["use_hybrid"])
 
     @override_settings(ENVIRONMENT="development", MODE2_VERSION="v5.1")
     def test_hybrid_rejection_precedes_disease_head(self):
@@ -152,7 +176,7 @@ class InferenceTests(SimpleTestCase):
         from services.image_quality import assess_image_quality
 
         self.assertEqual(model_registry.get_active_manifest()["mode2"]["version"], "v5.1")
-        predictor = model_registry.get_mode2_predictor()
+        predictor = self.isolated_predictor()
         image = Image.new("RGB", (320, 320))
         quality = assess_image_quality(image)
         quality.passed = True
@@ -185,8 +209,11 @@ class InferenceTests(SimpleTestCase):
         self.assertIn("bright background", " ".join(quality.blocking_reasons))
 
     @override_settings(ENVIRONMENT="production", MODE1_VERSION="v4")
-    def test_production_ignores_development_selection(self):
-        self.assertEqual(model_registry.get_active_manifest()["mode1"]["version"], "v1")
+    def test_production_uses_text_v4(self):
+        self.assertEqual(model_registry.get_active_manifest()["mode1"]["version"], "v4")
+
+    @override_settings(ENVIRONMENT="production", MODE1_VERSION="v1")
+    def test_production_text_rollback(self):
         with patch.object(model_registry, "Mode1TriageEngine") as engine:
             model_registry._build_mode1()
             engine.assert_called_once_with()

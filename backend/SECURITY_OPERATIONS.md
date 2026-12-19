@@ -34,3 +34,18 @@ Capture backend stderr through the service manager. Route warnings containing se
 | internal_error | 1 | Check backend health and recent deployments |
 
 These are service-wide signals. Avoid inferring individual user behavior from them. Keep request data and credentials out of incident reports.
+## Account removal and diagnostics
+
+The authenticated Android account removal action sends the current password to
+`POST /api/v1/auth/delete/`. The server uses the session identity and removes the
+user and linked mobile session in one transaction. Staff and administrator
+accounts cannot use this endpoint. Deletion does not clear other devices.
+Requests received by support require ownership verification. A username alone
+is insufficient. Never ask for a password or medical details by email.
+
+The mobile error switch defaults to off per account. While signed in, the app
+can send a fixed category to `POST /api/v1/diagnostics/`. Inspect the existing
+alert stream for `mobile_error kind=framework` and `mobile_error kind=async`.
+No stack or account ID is logged by this endpoint. Delivery is best effort
+and excludes native process crashes. Do not forward request headers, request
+bodies or URLs containing private inputs to a logging provider.

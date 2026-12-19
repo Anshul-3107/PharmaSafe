@@ -39,3 +39,18 @@ flutter build appbundle --release --dart-define=PHARMASAFE_API_URL=https://$env:
 ```
 
 Debug builds retain local USB access. Release builds require HTTPS. Verify authentication and all scan flows against the intended host before distribution.
+
+### Windows upload key and signed previews
+
+Use the same Windows account and computer that created the upload key. The signing helper reads the PKCS12 keystore and DPAPI-encrypted password from `%LOCALAPPDATA%\PharmaSafe\Signing`. Keep a separate protected backup of the key and recoverable password before publication. Copying the encrypted password file alone to another machine will not restore it.
+
+Run from the repository root. Preview builds have no backend and cannot sign in. Only supply an API URL after the service is live. The helper uses cached Gradle 9.5.0 and runs offline unless you explicitly add `-ResolveDependencies`.
+
+```powershell
+powershell.exe -NoProfile -File scripts/android_release.ps1 -Preview
+powershell.exe -NoProfile -File scripts/android_release.ps1 -ApiUrl https://your-host.example/api/v1
+```
+
+The helper outputs `flutter_app/build/app/outputs/flutter-apk/app-release.apk` and `flutter_app/build/app/outputs/bundle/release/pharmasafe-verified.aab`. It preserves the original Gradle AAB and checks the manifest-first copy against every original entry and the upload certificate.
+
+The production defaults are V4, V5.2 and V1 for symptoms, skin scans and skincare. The raw registry lists base models. Verify the effective versions at the health endpoint. Confirm dataset usage rights and review service logging, retention, backups and the public privacy policy before accepting real users.

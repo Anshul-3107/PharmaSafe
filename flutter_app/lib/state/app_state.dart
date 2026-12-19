@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,6 +51,71 @@ class AppState extends ChangeNotifier {
   bool _saveHistory = true;
   bool get saveHistory => _saveHistory;
   String get _historyPreference => 'history_enabled_$accountId';
+  String get _diagnosticKey => 'diagnostics_$accountId';
+  bool _diagnostics = false;
+  bool _deleted = false;
+  bool get diagnostics => _diagnostics;
+  DateTime? _lastReport;
+
+  Future<void> setDiagnostics(bool value) async {
+    if (_deleted) return;
+    await _vault.write(key: _diagnosticKey, value: value.toString());
+    _diagnostics = value;
+    notifyListeners();
+  }
+
+  Future<void> reportError({required bool framework}) async {
+    final now = DateTime.now();
+    if (!_diagnostics ||
+        _deleted ||
+        (_lastReport != null &&
+            now.difference(_lastReport!) < const Duration(minutes: 5))) {
+      return;
+    }
+    _lastReport = now;
+    final client = apiClient;
+    try {
+      await client.reportError(framework: framework);
+    } catch (_) {
+      // Never retry or persist error reports.
+    } finally {
+      client.dispose();
+    }
+  }
+
+  Future<bool> deleteAccount(String password) async {
+    final client = apiClient;
+    try {
+      final result = await client.account('delete', password: password);
+      if (result['deleted'] != true) {
+        throw const ApiException('Deletion was not confirmed.');
+      }
+    } finally {
+      client.dispose();
+    }
+    _deleted = true;
+    _diagnostics = false;
+    _saveHistory = false;
+    await _writes;
+    _history = [];
+    _savedRoutine = null;
+    _pendingFusion = null;
+    try {
+      await Future.wait([
+        for (final key in [
+          _kHistory,
+          _kSavedRoutine,
+          _historyPreference,
+          _diagnosticKey,
+        ])
+          _vault.delete(key: key),
+      ]);
+    } catch (_) {
+      return false;
+    }
+    onExpired();
+    return true;
+  }
 
   // Preserve the original account suffix, including unassigned pre-login data.
   static Future<void> migrateLocalRecords() async {
@@ -91,7 +158,7 @@ class AppState extends ChangeNotifier {
   /// `--dart-define=PHARMASAFE_API_URL=https://your-app.up.railway.app/api/v1`
   static const String defaultBaseUrl = String.fromEnvironment(
     'PHARMASAFE_API_URL',
-    defaultValue: 'http://127.0.0.1:8000/api/v1',
+    defaultValue: kDebugMode ? 'http://127.0.0.1:8000/api/v1' : '',
   );
   static const String defaultApiKey = String.fromEnvironment(
     'PHARMASAFE_API_KEY',
@@ -129,6 +196,7 @@ class AppState extends ChangeNotifier {
     await migrateLocalRecords();
     _prefs = await SharedPreferences.getInstance();
     _saveHistory = await _vault.read(key: _historyPreference) != 'false';
+    _diagnostics = await _vault.read(key: _diagnosticKey) == 'true';
 
     final rawTheme = _prefs?.getString(_kThemeMode);
     _themeMode = switch (rawTheme) {
@@ -282,6 +350,7 @@ class AppState extends ChangeNotifier {
   Future<void> clearHistory() => _updateHistory(() => []);
 
   Future<void> saveRoutine(Mode3Response response) async {
+    if (_deleted) return;
     final raw = response.rawJson;
     if (raw == null) return;
     await _vault.write(

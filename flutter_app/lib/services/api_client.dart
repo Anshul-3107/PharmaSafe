@@ -83,6 +83,16 @@ class PharmaSafeApiClient {
 
   final http.Client _client;
 
+  Future<void> reportError({required bool framework}) async {
+    await _client
+        .post(
+          _uri('/diagnostics/'),
+          headers: _headers(isJson: true),
+          body: jsonEncode({'kind': framework ? 'framework' : 'async'}),
+        )
+        .timeout(const Duration(seconds: 5));
+  }
+
   static const _offlineMessage =
       'Unable to reach PharmaSafe right now. Please check your connection and try again.';
 
