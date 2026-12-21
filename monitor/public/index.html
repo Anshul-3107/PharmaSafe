@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>PharmaSafe · Health monitor</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/status.js"></script>
+</head>
+<body>
+  <main>
+    <header><strong>Pharma<span>Safe</span></strong><small>API MONITOR</small></header>
+    <section>
+      <div class="badge" id="state" role="status">Checking configuration</div>
+      <h1>Backend heartbeat</h1>
+      <p id="detail">Checking whether the service URL and scheduler secret are configured.</p>
+      <svg viewBox="0 0 600 92" aria-hidden="true">
+        <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" stroke="#27504e" fill="none"/></pattern></defs>
+        <rect width="600" height="92" fill="url(#grid)"/>
+        <path d="M0 54H185L205 42 220 54H250L266 71 283 10 300 84 320 46 333 54H377L397 36 417 54H600" stroke="#82e3ce" stroke-width="3" fill="none" stroke-linejoin="round"/>
+      </svg>
+      <dl>
+        <div><dt>Target interval</dt><dd>5 minutes</dd></div>
+        <div><dt>Daily checks</dt><dd>288 planned</dd></div>
+        <div><dt>Request</dt><dd>GET /api/v1/health/</dd></div>
+      </dl>
+    </section>
+    <footer>Check execution history and failures in <a href="https://console.cron-job.org/" rel="noreferrer">cron-job.org ↗</a>. This page only checks configuration.</footer>
+  </main>
+</body>
+</html>

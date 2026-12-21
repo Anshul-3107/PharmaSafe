@@ -1,0 +1,19 @@
+:root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; background: #0a1519; color: #f5faf9 }
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100svh; display: grid; place-items: center }
+main { width: min(740px, 92vw); padding: 3rem 0 }
+header, dl { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap }
+header { padding: 0 .3rem 1.2rem }
+strong { font-size: 1.5rem; letter-spacing: -.06em }
+span, a { color: #82e3ce }
+small, dt, .badge { font-size: .78rem; font-weight: 600; letter-spacing: .04em }
+small, dt, footer, p { color: #aac1c5 }
+section { padding: clamp(1.4rem, 5vw, 3rem); border: 1px solid #2a4548; border-radius: 24px; background: #102328 }
+.badge { display: inline-block; color: #ffd08c; background: #352e23; border-radius: 2rem; padding: .4rem .9rem }
+.ready { background: #163c37; color: #82e3ce }
+h1 { font-size: clamp(1.8rem, 6vw, 3rem); letter-spacing: -.05em; line-height: 1.1; margin: 1.4rem 0 .6rem }
+p { margin: 0; max-width: 52ch }
+svg { display: block; width: 100%; margin: 2rem 0 }
+dl { margin: 0; border-top: 1px solid #2a4548; padding-top: 1.4rem }
+dd { margin: .3rem 0 0; font-weight: 600 }
+footer { padding: 1.3rem .3rem; font-size: .86rem }
