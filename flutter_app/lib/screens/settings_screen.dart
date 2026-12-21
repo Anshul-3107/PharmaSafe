@@ -9,6 +9,8 @@ import '../widgets/pharma_widgets.dart';
 import 'history_screen.dart';
 import 'account_management_screen.dart';
 import 'privacy_screen.dart';
+import 'disclaimer_screen.dart';
+import '../widgets/crystal_avatar.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -80,6 +82,14 @@ class SettingsScreen extends StatelessWidget {
             title: 'Privacy Policy',
             subtitle: 'How we use your photos, protect your data and handle deletion requests',
             page: const PrivacyScreen(),
+          ),
+          const SizedBox(height: 12),
+          _SettingsLink(
+            icon: Icons.shield_outlined,
+            accent: pharma.pharmacist,
+            title: 'Medical Disclaimer',
+            subtitle: 'What PharmaSafe can and cannot tell you',
+            page: const DisclaimerScreen(),
           ),
         ],
       ),
@@ -248,90 +258,6 @@ class _ThemeOptionTile extends StatelessWidget {
   }
 }
 
-class _CrystalAvatar extends StatelessWidget {
-  const _CrystalAvatar({
-    required this.accent,
-    required this.icon,
-    this.picture,
-  });
-
-  final Color accent;
-  final IconData icon;
-  final Uint8List? picture;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final contrast = MediaQuery.highContrastOf(context);
-    final radius = BorderRadius.circular(13);
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        color: contrast ? Theme.of(context).colorScheme.surface : null,
-        gradient: contrast
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                stops: const [0, .42, .72, 1],
-                colors: [
-                  accent.withValues(alpha: .19),
-                  accent.withValues(alpha: .10),
-                  accent.withValues(alpha: .13),
-                  accent.withValues(alpha: .20),
-                ],
-              ),
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(
-          color: contrast ? accent : accent.withValues(alpha: .18),
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: picture != null
-            ? Image.memory(picture!, fit: BoxFit.cover)
-            : Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (!contrast)
-                    Positioned(
-                      top: -13,
-                      left: -9,
-                      right: -3,
-                      height: 30,
-                      child: Transform.rotate(
-                        angle: -.18,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white.withValues(
-                                  alpha: dark ? .14 : .38,
-                                ),
-                                Colors.white.withValues(
-                                  alpha: dark ? .02 : .10,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Icon(icon, color: accent, size: 22),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
 class _SettingsLink extends StatelessWidget {
   const _SettingsLink({
     required this.icon,
@@ -360,7 +286,7 @@ class _SettingsLink extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              _CrystalAvatar(accent: accent, icon: icon, picture: picture),
+              CrystalAvatar(accent: accent, icon: icon, picture: picture),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

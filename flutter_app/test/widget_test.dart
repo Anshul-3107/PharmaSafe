@@ -169,12 +169,50 @@ void main() {
     expect(find.text('Create account'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('Skin & Wound Photo Scan'), findsNothing);
+    expect(find.text('Medical Disclaimer'), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
+    final button = find.widgetWithText(FilledButton, 'I Understand & Continue');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
     expect(find.text('Create your account'), findsOneWidget);
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
     expect(find.textContaining('3 to 40'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const AccountGate());
+    await tester.pumpAndSettle();
+    expect(find.text('Medical Disclaimer'), findsNothing);
+    expect(find.text('Create account'), findsOneWidget);
+  });
+
+  testWidgets('Revised disclaimer appears on narrow screens with large text', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'medical_disclaimer_acknowledged': 'Old wording',
+    });
+    tester.view.physicalSize = const Size(320, 620);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(const AccountGate());
+    await tester.pumpAndSettle();
+    expect(find.text('Before you continue'), findsOneWidget);
+    await tester.ensureVisible(find.text('I Understand & Continue'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   test(
@@ -511,6 +549,18 @@ void main() {
     expect(find.text('Dark Theme'), findsNothing);
 
     expect(find.text('Save scan history'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Medical Disclaimer'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medical Disclaimer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medication safety'), findsOneWidget);
+    expect(find.text('I Understand & Continue'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Privacy'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Privacy'));

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/account_screen.dart';
+import 'screens/disclaimer_screen.dart';
 import 'screens/mode1_screen.dart';
 import 'screens/mode2_screen.dart';
 import 'screens/mode3_screen.dart';
@@ -27,6 +28,13 @@ class AccountGate extends StatefulWidget {
 class _AccountGateState extends State<AccountGate> {
   AppState? active;
   bool ready = false;
+  bool acknowledged = false;
+
+  Future<void> initialize() async {
+    await AppState.migrateLocalRecords();
+    acknowledged = await DisclaimerScreen.isAcknowledged();
+  }
+
   Timer? expiry;
   final _previousFlutter = FlutterError.onError;
   final _previousAsync = PlatformDispatcher.instance.onError;
@@ -82,11 +90,15 @@ class _AccountGateState extends State<AccountGate> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
       darkTheme: AppTheme.darkTheme(),
-      home: ready
-          ? AccountScreen(onSuccess: open)
-          : SplashScreen(
-              initialize: AppState.migrateLocalRecords,
+      home: !ready
+          ? SplashScreen(
+              initialize: initialize,
               onReady: () => setState(() => ready = true),
+            )
+          : acknowledged
+          ? AccountScreen(onSuccess: open)
+          : DisclaimerScreen(
+              onAccepted: () => setState(() => acknowledged = true),
             ),
     );
   }
