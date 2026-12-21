@@ -6,7 +6,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
-!backend/.env.railway.example
 *.log
 
 # IDE / OS

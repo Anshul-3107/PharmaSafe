@@ -51,4 +51,4 @@ jobs:
         run: |
           export PHARMASAFE_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
           PHARMASAFE_ALLOWED_HOSTS=api.example.test python backend/manage.py check --deploy --fail-level WARNING
-      - run: python backend/manage.py test triage.tests.AccountTests triage.test_privacy triage.test_inference triage.test_monitoring triage.test_railway
+      - run: python backend/manage.py test triage.tests.AccountTests triage.test_privacy triage.test_inference triage.test_monitoring

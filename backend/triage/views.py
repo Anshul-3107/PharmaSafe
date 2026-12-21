@@ -9,9 +9,6 @@ import warnings
 
 import torch
 from django.conf import settings
-from django.db import DatabaseError, connection
-from django.http import JsonResponse
-from django.views.decorators.http import require_GET
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework import status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -65,20 +62,6 @@ def _decode_uploaded_image(uploaded_file) -> Image.Image:
 def _effective_skip_quality_gate(requested: bool) -> bool:
     # Only allow bypassing quality gate in local DEBUG mode; never trust client override in prod
     return bool(requested and settings.DEBUG)
-
-
-@require_GET
-def readiness(request):
-    """No inference, model downloads, user data or diagnostic detail on probes."""
-    if all(loaded_status().values()):
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT 1")
-                if cursor.fetchone() == (1,):
-                    return JsonResponse({"status": "ready"})
-        except DatabaseError:
-            pass
-    return JsonResponse({"status": "unavailable"}, status=503)
 
 
 class HealthView(APIView):

@@ -98,16 +98,6 @@ DATABASES = {
     }
 }
 
-if _env_bool("PHARMASAFE_RAILWAY", False):
-    from .railway_config import PROBE_HOST, READY_PATH, database_config
-
-    if ENVIRONMENT != "production" or _env_bool("PHARMASAFE_BEHIND_PROXY", False):
-        raise ImproperlyConfigured("Railway requires production settings with Waitress handling TLS headers.")
-    DATABASES = {"default": database_config(os.environ.get("DATABASE_URL", ""))}
-    ALLOWED_HOSTS = [*ALLOWED_HOSTS, PROBE_HOST]
-    MIDDLEWARE.insert(0, "pharmasafe_api.railway_config.RailwayEdge")
-    SECURE_REDIRECT_EXEMPT = [f"^{READY_PATH.lstrip('/')}$"]
-
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
