@@ -259,6 +259,26 @@ class AccountTests(APITestCase):
     def account(self, action):
         return self.client.post(f"/api/v1/auth/{action}/", self.credentials, format="json")
 
+    def test_change_password(self):
+        registered = self.account("register").json()
+        url = "/api/v1/auth/change-password/"
+        old = self.credentials["password"]
+        new = secrets.token_urlsafe(24)
+
+        def change(current, replacement):
+            return self.client.post(url, {"password": current, "new_password": replacement}, format="json")
+
+        self.assertEqual(change(old, new).status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + registered["token"])
+        for current, replacement in [("wrong", new), (old, old), (old, "weak")]:
+            self.assertEqual(change(current, replacement).status_code, 400)
+        self.assertEqual(change(old, new).json(), {"changed": True})
+        self.assertEqual(self.client.get("/api/v1/mode1/catalog/").status_code, 401)
+        self.client.credentials()
+        self.assertEqual(self.account("login").status_code, 400)
+        self.credentials["password"] = new
+        self.assertEqual(self.account("login").json()["account_id"], registered["account_id"])
+
     def test_delete_account(self):
         registered = self.account("register").json()
         url = "/api/v1/auth/delete/"

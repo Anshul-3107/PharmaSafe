@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 
@@ -40,6 +41,55 @@ class AppState extends ChangeNotifier {
   });
   final String accountId;
   final String username;
+  String get _profileKey => 'local_profile_$accountId';
+  String? _name;
+  String get displayName => _name ?? username;
+  Uint8List? _picture;
+  Uint8List? get profilePicture => _picture;
+
+  Future<void> saveProfile(String name, Uint8List? picture) {
+    final write = _writes.then((_) async {
+      if (_deleted) return;
+      final clean = name.trim();
+      if (clean.characters.length > 50 || (picture?.length ?? 0) > 256 * 1024) {
+        throw const FormatException();
+      }
+      if (clean.isEmpty && picture == null) {
+        await _vault.delete(key: _profileKey);
+      } else {
+        await _vault.write(
+          key: _profileKey,
+          value: jsonEncode({
+            'name': clean,
+            if (picture != null) 'picture': base64Encode(picture),
+          }),
+        );
+      }
+      _name = clean.isEmpty ? null : clean;
+      _picture = picture;
+      notifyListeners();
+    });
+    _writes = write.catchError((Object _) {});
+    return write;
+  }
+
+  Future<void> changePassword(String current, String replacement) async {
+    final client = apiClient;
+    try {
+      final result = await client.account(
+        'change-password',
+        password: current,
+        newPassword: replacement,
+      );
+      if (result['changed'] != true) {
+        throw const ApiException('Password change was not confirmed.');
+      }
+      onExpired();
+    } finally {
+      client.dispose();
+    }
+  }
+
   final String token;
   final VoidCallback onExpired;
   String get _kHistory => 'pharmasafe_scan_history_$accountId';
@@ -97,6 +147,8 @@ class AppState extends ChangeNotifier {
     _diagnostics = false;
     _saveHistory = false;
     await _writes;
+    _name = null;
+    _picture = null;
     _history = [];
     _savedRoutine = null;
     _pendingFusion = null;
@@ -107,6 +159,7 @@ class AppState extends ChangeNotifier {
           _kSavedRoutine,
           _historyPreference,
           _diagnosticKey,
+          _profileKey,
         ])
           _vault.delete(key: key),
       ]);
@@ -197,6 +250,20 @@ class AppState extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
     _saveHistory = await _vault.read(key: _historyPreference) != 'false';
     _diagnostics = await _vault.read(key: _diagnosticKey) == 'true';
+    final profile = await _vault.read(key: _profileKey);
+    if (profile != null) {
+      try {
+        final data = jsonDecode(profile);
+        if (data is Map) {
+          final name = data['name'];
+          final picture = data['picture'];
+          if (name is String && name.isNotEmpty) _name = name;
+          if (picture is String) _picture = base64Decode(picture);
+        }
+      } on FormatException {
+        // A damaged optional profile must not block sign-in.
+      }
+    }
 
     final rawTheme = _prefs?.getString(_kThemeMode);
     _themeMode = switch (rawTheme) {

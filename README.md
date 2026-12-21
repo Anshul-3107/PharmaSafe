@@ -1,34 +1,44 @@
 <h1 align="center"><img src="docs/pharmasafe.svg" width="100%" alt="PharmaSafe — Symptoms, skin scans and skincare"></h1>
 
 <p align="center">
-  <strong>Flutter &nbsp; · &nbsp; Django REST Framework &nbsp; · &nbsp; PyTorch &nbsp; · &nbsp; scikit-learn &nbsp; · &nbsp; OpenCV</strong>
+  <strong>Android prototype</strong> &nbsp; · &nbsp; Flutter &nbsp; / &nbsp; Django REST Framework &nbsp; / &nbsp; PyTorch &nbsp; / &nbsp; scikit-learn &nbsp; / &nbsp; OpenCV
 </p>
 <p align="center">
-  <a href="#inside-the-app">App tour</a> &nbsp; / &nbsp;
-  <a href="#phone-tests">Phone tests</a> &nbsp; / &nbsp;
-  <a href="#model-results">Results</a> &nbsp; / &nbsp;
-  <a href="#run-locally">Quick start</a> &nbsp; / &nbsp;
+  <a href="#inside-the-app">App tour</a> &nbsp; · &nbsp;
+  <a href="#phone-tests">Phone tests</a> &nbsp; · &nbsp;
+  <a href="#how-a-skin-scan-works">Architecture</a> &nbsp; · &nbsp;
+  <a href="#model-results">Benchmarks</a> &nbsp; · &nbsp;
+  <a href="#run-locally">Quick start</a> &nbsp; · &nbsp;
   <a href="#privacy-and-security">Privacy</a>
 </p>
 
-**PharmaSafe** is an Android health prototype for checking symptoms, reviewing skin photos and building skincare routines. A Flutter app sends requests to a Django backend that runs the models locally. Users can see what influenced a prediction, compare saved assessments and export a personal PDF.
+**PharmaSafe** lets you start with a photo, a symptom description or a skincare goal. The Flutter app guides you through follow-up questions, shows which parts of a photo influenced the model, and lets you save or export the result. A Django server runs inference with locally hosted models.
+
+<p align="center">
+  <a href="docs/dashboard.png"><img src="docs/dashboard.png" width="31%" alt="Dark dashboard with three assessment cards"></a>&nbsp;
+  <a href="docs/skin-scan.png"><img src="docs/skin-scan.png" width="31%" alt="Light skin scan form with camera, gallery and optional symptom controls"></a>&nbsp;
+  <a href="docs/settings.png"><img src="docs/settings.png" width="31%" alt="Settings with account, theme, history and privacy controls"></a>
+</p>
+<p align="center"><sub>Dashboard &nbsp; · &nbsp; Medical Skin Scan &nbsp; · &nbsp; Settings &nbsp; | &nbsp; Flutter previews using a sample account</sub></p>
 
 > [!IMPORTANT]
-> PharmaSafe is an educational prototype. It has not been clinically validated. A scan cannot diagnose a condition or confirm that skin is healthy.
+> PharmaSafe is an educational prototype without clinical validation. A scan cannot diagnose a condition or confirm that skin is healthy.
 
 ## Inside the app
 
-| | Start with | What happens next |
+| Start here | What you can do | Behind the screen |
 | :--- | :--- | :--- |
-| 📷 **Skin & wound scan** | A close-up photo, optionally with symptoms | The app checks the photo, asks for a retake when needed and lets you adjust the heatmap opacity on accepted scans. |
-| 🌙 **Skincare Studio** | A selfie, skin type and concerns such as tanning and dullness | YuNet checks face framing. EfficientNetV2-S scores nine traits, and a rules engine builds a morning and evening routine. |
-| 💬 **Symptom check** | A description or multiple symptom selections | Follow-up questions help fill in missing details. You can carry your answers into a photo scan. |
+| **[Skin & Wound](flutter_app/lib/screens/mode2_screen.dart)** | Add a close-up and optional symptoms. Compare the original photo with an adjustable heatmap. | V5.2 checks photo relevance and quality before presenting a result. |
+| **[Skincare Studio](flutter_app/lib/screens/mode3_screen.dart)** | Select multiple concerns, inspect individual traits and build a morning and evening routine. | YuNet checks face framing. EfficientNetV2-S scores nine traits for the routine builder. |
+| **[Check Symptoms](flutter_app/lib/screens/mode1_screen.dart)** | Describe symptoms, choose multiple options and answer follow-up questions. Carry your answers into a photo scan. | V4 combines MiniLM embeddings, TF-IDF and structured answers. |
 
-**After the scan** &nbsp; Compare saved scores over [7, 14 or 30 days](flutter_app/lib/screens/progress_screen.dart), review previous results or [export a PDF](flutter_app/lib/services/report_export.dart). Scores can change with lighting and framing, so a trend alone cannot establish improvement.
+**After an assessment** · Review urgent guidance, compare saved scores over [7, 14 or 30 days](flutter_app/lib/screens/progress_screen.dart) or [export a personal PDF](flutter_app/lib/services/report_export.dart). Lighting and framing can change scores, so a trend alone cannot establish improvement.
+
+**From the ☰ menu** · Choose a light, dark or system theme. Open [Account Management](flutter_app/lib/screens/account_management_screen.dart) to edit your local profile, change your password or delete your account. [Privacy controls](flutter_app/lib/screens/settings_screen.dart) and the [offline policy](flutter_app/assets/privacy.md) have separate entries.
 
 ## Phone tests
 
-An early build labeled a tiled floor as vitiligo with **85.5% confidence**. That failure prompted a separate check for whether a photo belongs in a skin scan at all.
+**A tiled floor scored 85.5% for vitiligo in an early build.** That failure prompted a separate check for whether a photo belongs in a skin scan at all.
 
 | Android camera test | Earlier behavior | V5.2 phone test |
 | :--- | :--- | :--- |
@@ -205,10 +215,11 @@ dart analyze lib test
 
 [Privacy policy and account deletion](flutter_app/assets/privacy.md) · Also available offline from Sign in and Settings.
 
-- **On the device** — History and saved routines use platform secure storage. Users can disable history or delete their saved records.
+- **On the device** — Encrypted storage keeps the optional profile picture, display name, saved routine and up to 30 assessments per account. Scan history excludes photos and heatmaps. Clearing history leaves the profile intact.
+- **Account access** — Changing a password requires the current password and ends the session. Account deletion also clears the account’s local data on the current device. Users remove exported PDFs separately.
 - **During upload** — The app re-encodes image pixels and replaces the original filename. Photos are sent to the backend for analysis.
 - **On the server** — Account authentication, request quotas and model integrity checks protect the API. The [inference queue][queue] skips expired requests and keeps a running job's slot occupied until it finishes.
-- **During development** — Automated checks cover authentication, privacy, inference limits and dependency advisories. The [initial scan][scan] records findings from before the dependency upgrades. Run the installed audit above for current results.
+- **During development** — Automated checks cover authentication, privacy, inference limits and dependency advisories. The [initial scan][scan] records findings from before the dependency upgrades. Run `python scripts/security_audit.py --installed` to check the local environment.
 
 **Engineering guides** &nbsp; [Deployment][deploy] · [Security operations][security] · [API routes][routes] · [Training code][training]
 

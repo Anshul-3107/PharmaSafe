@@ -74,8 +74,7 @@ class Logout(APIView):
         return Response(status=204)
 
 
-class DeleteAccount(APIView):
-    throttle_scope = "delete_account"
+class ConfirmedAccountAction(APIView):
     parser_classes = [JSONParser]
 
     @transaction.atomic
@@ -89,5 +88,32 @@ class DeleteAccount(APIView):
                 or not isinstance(password, str) or not 1 <= len(password) <= 256
                 or not session.user.check_password(password)):
             return Response({"message": "Could not confirm account password."}, status=400)
+        return self.perform(session, request.data)
+
+
+class ChangePassword(ConfirmedAccountAction):
+    throttle_scope = "change_password"
+
+    def perform(self, session, data):
+        new = data.get("new_password")
+        if not isinstance(new, str) or not new.strip() or len(new) > 256 or "\x00" in new:
+            return Response({"message": "Enter a valid new password."}, status=400)
+        if new == data["password"]:
+            return Response({"message": "Choose a different password."}, status=400)
+        try:
+            validate_password(new, session.user)
+        except ValidationError as exc:
+            return Response({"message": " ".join(exc.messages)}, status=400)
+        session.user.set_password(new)
+        session.user.save(update_fields=["password"])
+        session.digest = None
+        session.save(update_fields=["digest"])
+        return Response({"changed": True}, headers={"Cache-Control": "no-store"})
+
+
+class DeleteAccount(ConfirmedAccountAction):
+    throttle_scope = "delete_account"
+
+    def perform(self, session, data):
         session.user.delete()
         return Response({"deleted": True}, headers={"Cache-Control": "no-store"})

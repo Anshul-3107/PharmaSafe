@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show HapticFeedback;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/triage_models.dart';
@@ -7,6 +9,7 @@ import '../theme/app_theme.dart';
 import 'glass.dart';
 
 export 'glass.dart';
+export 'assessment.dart';
 
 class ThemeSwitchPill extends StatelessWidget {
   const ThemeSwitchPill({
@@ -172,7 +175,10 @@ class _ModeHeroCardState extends State<ModeHeroCard> {
       shadowColor: widget.background.withValues(alpha: .24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: widget.onTap,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          widget.onTap();
+        },
         onHighlightChanged: (value) => setState(() => _pressed = value),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -269,9 +275,16 @@ class _ModeHeroCardState extends State<ModeHeroCard> {
                   ),
                   if (showArt) ...[
                     const SizedBox(width: 6),
-                    CustomPaint(
-                      size: Size.square(artSize),
-                      painter: widget.illustration,
+                    AnimatedSlide(
+                      offset: _pressed ? const Offset(0, -.035) : Offset.zero,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      curve: Curves.easeOut,
+                      child: CustomPaint(
+                        size: Size.square(artSize),
+                        painter: widget.illustration,
+                      ),
                     ),
                   ],
                 ],
@@ -620,11 +633,23 @@ class DifferentialProbCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: item.probability.clamp(0.0, 1.0),
-                        minHeight: 8,
-                        backgroundColor: cs.surfaceContainerHigh,
-                        valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                      child: ExcludeSemantics(
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(
+                            begin: 0.0,
+                            end: item.probability.clamp(0.0, 1.0),
+                          ),
+                          curve: Curves.easeOutCubic,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 420),
+                          builder: (_, value, _) => LinearProgressIndicator(
+                            value: value,
+                            minHeight: 8,
+                            backgroundColor: cs.surfaceContainerHigh,
+                            valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -638,8 +663,8 @@ class DifferentialProbCard extends StatelessWidget {
   }
 }
 
-class TriageGuidanceCards extends StatelessWidget {
-  const TriageGuidanceCards({super.key, required this.triage});
+class SafetyGuidance extends StatelessWidget {
+  const SafetyGuidance({super.key, required this.triage});
 
   final TriageGuidance triage;
 
@@ -648,6 +673,15 @@ class TriageGuidanceCards extends StatelessWidget {
     final pharma = context.pharma;
     return Column(
       children: [
+        if (triage.redFlags.isNotEmpty) ...[
+          _BulletCard(
+            title: 'When to Seek Urgent Care',
+            icon: Icons.warning_amber_rounded,
+            accent: pharma.urgentCare,
+            items: triage.redFlags,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (triage.cautions.isNotEmpty) ...[
           _BulletCard(
             title: 'Important Cautions',
@@ -657,12 +691,34 @@ class TriageGuidanceCards extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+      ],
+    );
+  }
+}
+
+class TriageGuidanceCards extends StatelessWidget {
+  const TriageGuidanceCards({
+    super.key,
+    required this.triage,
+    this.includeSafety = true,
+  });
+
+  final TriageGuidance triage;
+  final bool includeSafety;
+
+  @override
+  Widget build(BuildContext context) {
+    final pharma = context.pharma;
+    return Column(
+      children: [
+        if (includeSafety) SafetyGuidance(triage: triage),
         if (triage.firstAidAndCare.isNotEmpty) ...[
           _BulletCard(
             title: 'First Aid & Safe Care',
             icon: Icons.healing_rounded,
             accent: pharma.mode2Primary,
             items: triage.firstAidAndCare,
+            collapsible: true,
           ),
           const SizedBox(height: 12),
         ],
@@ -672,6 +728,7 @@ class TriageGuidanceCards extends StatelessWidget {
             icon: Icons.medication_rounded,
             accent: pharma.mode1Primary,
             items: triage.otcGuidance,
+            collapsible: true,
           ),
           const SizedBox(height: 12),
         ],
@@ -682,15 +739,6 @@ class TriageGuidanceCards extends StatelessWidget {
             accent: pharma.emergency,
             items: triage.doNotDo,
             highlighted: true,
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (triage.redFlags.isNotEmpty) ...[
-          _BulletCard(
-            title: 'When to Seek Urgent Care',
-            icon: Icons.warning_amber_rounded,
-            accent: pharma.urgentCare,
-            items: triage.redFlags,
           ),
           const SizedBox(height: 12),
         ],
@@ -707,18 +755,42 @@ class _BulletCard extends StatelessWidget {
     required this.accent,
     required this.items,
     this.highlighted = false,
+    this.collapsible = false,
   });
 
   final String title;
   final IconData icon;
   final Color accent;
   final List<String> items;
-  final bool highlighted;
+  final bool highlighted, collapsible;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final header = Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 18, color: accent),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              color: highlighted ? accent : cs.onSurface,
+            ),
+          ),
+        ),
+      ],
+    );
     return Container(
       decoration: BoxDecoration(
         color: highlighted
@@ -732,64 +804,54 @@ class _BulletCard extends StatelessWidget {
         ),
       ),
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: Builder(
+        builder: (_) {
+          final contents = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: accent),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: highlighted ? accent : cs.onSurface,
+              if (!collapsible) header,
+              const SizedBox(height: 12),
+              ...items.map(
+                (text) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 6),
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.4,
+                            color: cs.onSurface.withValues(alpha: 0.92),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          ...items.map(
-            (text) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    margin: const EdgeInsets.only(top: 6),
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.4,
-                        color: cs.onSurface.withValues(alpha: 0.92),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+          );
+          if (!collapsible) return contents;
+          return ExpansionTile(
+            title: header,
+            tilePadding: EdgeInsets.zero,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            children: [contents],
+          );
+        },
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,19 +7,11 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pharma_widgets.dart';
 import 'history_screen.dart';
+import 'account_management_screen.dart';
 import 'privacy_screen.dart';
-import '../services/api_client.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
-
-  void _storageError(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Could not update private storage. Please retry.'),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +33,82 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: sectionInsets(context, 8),
         children: [
-          const _SectionTitle(icon: Icons.palette_rounded, title: 'App Theme'),
-          const SizedBox(height: 10),
+          _SettingsLink(
+            icon: Icons.account_circle_outlined,
+            accent: pharma.mode1Primary,
+            picture: state.profilePicture,
+            title: 'Account Management',
+            subtitle: state.displayName,
+            page: const AccountManagementScreen(),
+          ),
+          const SizedBox(height: 12),
+          _SettingsLink(
+            icon: Icons.palette_rounded,
+            accent: cs.brightness == Brightness.dark
+                ? const Color(0xFFCAB5FF)
+                : const Color(0xFF6841A5),
+            title: 'App Theme',
+            subtitle: switch (state.themeMode) {
+              ThemeMode.system => 'System Default',
+              ThemeMode.light => 'Light Theme',
+              ThemeMode.dark => 'Dark Theme',
+            },
+            page: const _AppThemeScreen(),
+          ),
+          const SizedBox(height: 12),
+          _SettingsLink(
+            icon: Icons.history_rounded,
+            accent: pharma.pharmacist,
+            title: 'History',
+            subtitle: historyCount == 0
+                ? 'View past symptom checks, skin scans & routines'
+                : '$historyCount saved ${historyCount == 1 ? 'check' : 'checks'} on this device',
+            page: const HistoryScreen(),
+          ),
+          const SizedBox(height: 12),
+          _SettingsLink(
+            icon: Icons.lock_outline,
+            accent: pharma.mode2Primary,
+            title: 'Privacy',
+            subtitle: 'Manage scan history, saved data and error reporting',
+            page: const _PrivacyControlsScreen(),
+          ),
+          const SizedBox(height: 12),
+          _SettingsLink(
+            icon: Icons.privacy_tip_outlined,
+            accent: pharma.mode3Primary,
+            title: 'Privacy Policy',
+            subtitle: 'How we use your photos, protect your data and handle deletion requests',
+            page: const PrivacyScreen(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppThemeScreen extends StatelessWidget {
+  const _AppThemeScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
+    final pharma = context.pharma;
+    final headerColor = cs.brightness == Brightness.dark
+        ? Colors.white
+        : cs.onSurface;
+
+    return SectionScaffold(
+      accent: pharma.mode2Primary,
+      appBar: AppBar(
+        flexibleSpace: const GlassHeader(),
+        foregroundColor: headerColor,
+        title: Text('App Theme', style: TextStyle(color: headerColor)),
+      ),
+      body: ListView(
+        padding: sectionInsets(context, 8),
+        children: [
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -86,296 +154,8 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 20),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const HistoryScreen(),
-                  ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Icon(
-                        Icons.history_rounded,
-                        color: cs.primary,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'History',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            historyCount == 0
-                                ? 'View past symptom checks, skin scans & routines'
-                                : '$historyCount saved ${historyCount == 1 ? 'check' : 'checks'} on this device',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: pharma.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.chevron_right_rounded, color: pharma.textMuted),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          const _SectionTitle(icon: Icons.lock_outline, title: 'Privacy'),
-          const SizedBox(height: 10),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile.adaptive(
-                  title: const Text('Share app error reports'),
-                  subtitle: const Text(
-                    'Send only the error category to PharmaSafe while signed in. No photos, answers or error messages.',
-                  ),
-                  value: state.diagnostics,
-                  onChanged: (enabled) async {
-                    try {
-                      await state.setDiagnostics(enabled);
-                    } catch (_) {
-                      if (context.mounted) _storageError(context);
-                    }
-                  },
-                ),
-                const PrivacyButton(),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  title: const Text('Save scan history'),
-                  subtitle: const Text(
-                    'Keep up to 30 checks for this account on this device. Turning this off keeps older checks.',
-                  ),
-                  value: state.saveHistory,
-                  onChanged: (enabled) async {
-                    try {
-                      await state.setSaveHistory(enabled);
-                    } catch (_) {
-                      if (context.mounted) _storageError(context);
-                    }
-                  },
-                ),
-                const Divider(height: 1),
-                const ListTile(
-                  title: Text('Photos and results'),
-                  subtitle: Text(
-                    'Photos go to the server for analysis. History and saved routines are encrypted on this device and exclude photos. You can still save a routine manually.',
-                  ),
-                ),
-                ListTile(
-                  leading: Icon(Icons.delete_outline, color: cs.error),
-                  title: Text(
-                    'Clear saved data',
-                    style: TextStyle(color: cs.error),
-                  ),
-                  onTap: () async {
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (dialog) => AlertDialog(
-                        title: const Text('Clear saved data?'),
-                        content: const Text(
-                          'This deletes your scan history and saved routine on this device. Your account and gallery photos are kept.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialog, false),
-                            child: const Text('Cancel'),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialog, true),
-                            child: const Text('Delete'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirmed != true || !context.mounted) return;
-                    try {
-                      await state.clearHistory();
-                      await state.clearSavedRoutine();
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Saved data cleared.')),
-                        );
-                      }
-                    } catch (_) {
-                      if (context.mounted) _storageError(context);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.account_circle_outlined, color: cs.primary),
-              title: Text(state.username, overflow: TextOverflow.ellipsis),
-              trailing: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: cs.error),
-                onPressed: state.logout,
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: const Text('Sign out'),
-              ),
-            ),
-          ),
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: cs.error),
-            icon: const Icon(Icons.person_remove_outlined),
-            label: const Text('Delete account'),
-            onPressed: () => showDialog<void>(
-              context: context,
-              barrierDismissible: false,
-              builder: (_) => _DeleteAccount(state),
-            ),
-          ),
         ],
       ),
-    );
-  }
-}
-
-class _DeleteAccount extends StatefulWidget {
-  const _DeleteAccount(this.account);
-  final AppState account;
-  @override
-  State<_DeleteAccount> createState() => _DeleteAccountState();
-}
-
-class _DeleteAccountState extends State<_DeleteAccount> {
-  final password = TextEditingController();
-  bool busy = false;
-  String? error;
-
-  @override
-  void dispose() {
-    password.dispose();
-    super.dispose();
-  }
-
-  Future<void> remove() async {
-    if (busy) return;
-    if (password.text.isEmpty) {
-      setState(() => error = 'Enter your current password.');
-      return;
-    }
-    setState(() {
-      error = null;
-      busy = true;
-    });
-    try {
-      final cleared = await widget.account.deleteAccount(password.text);
-      if (!cleared && mounted) {
-        password.clear();
-        setState(
-          () => error = 'Account deleted. Clear PharmaSafe storage in Android Settings to remove remaining local data.',
-        );
-      }
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      password.clear();
-      setState(() {
-        busy = false;
-        error = e.message;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: AlertDialog(
-      scrollable: true,
-      title: const Text('Permanently delete account?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'This removes the account for ${widget.account.username}, its session, and saved scans and routines on this device. Other devices and exported PDFs are unaffected. This cannot be undone.',
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: password,
-            enabled: !busy,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(labelText: 'Current password'),
-          ),
-          if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
-      actions: [
-        if (busy && error != null)
-          TextButton(
-            onPressed: widget.account.onExpired,
-            child: const Text('Sign out'),
-          )
-        else ...[
-          TextButton(
-            onPressed: busy ? null : () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: busy ? null : remove,
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: Text(busy ? 'Deleting…' : 'Delete permanently'),
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.icon, required this.title});
-
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 19, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-      ],
     );
   }
 }
@@ -463,6 +243,267 @@ class _ThemeOptionTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CrystalAvatar extends StatelessWidget {
+  const _CrystalAvatar({
+    required this.accent,
+    required this.icon,
+    this.picture,
+  });
+
+  final Color accent;
+  final IconData icon;
+  final Uint8List? picture;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final contrast = MediaQuery.highContrastOf(context);
+    final radius = BorderRadius.circular(13);
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: contrast ? Theme.of(context).colorScheme.surface : null,
+        gradient: contrast
+            ? null
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                stops: const [0, .42, .72, 1],
+                colors: [
+                  accent.withValues(alpha: .19),
+                  accent.withValues(alpha: .10),
+                  accent.withValues(alpha: .13),
+                  accent.withValues(alpha: .20),
+                ],
+              ),
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: contrast ? accent : accent.withValues(alpha: .18),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: picture != null
+            ? Image.memory(picture!, fit: BoxFit.cover)
+            : Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (!contrast)
+                    Positioned(
+                      top: -13,
+                      left: -9,
+                      right: -3,
+                      height: 30,
+                      child: Transform.rotate(
+                        angle: -.18,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(30),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withValues(
+                                  alpha: dark ? .14 : .38,
+                                ),
+                                Colors.white.withValues(
+                                  alpha: dark ? .02 : .10,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Icon(icon, color: accent, size: 22),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _SettingsLink extends StatelessWidget {
+  const _SettingsLink({
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.subtitle,
+    required this.page,
+    this.picture,
+  });
+  final IconData icon;
+  final String title, subtitle;
+  final Widget page;
+  final Color accent;
+  final Uint8List? picture;
+  @override
+  Widget build(BuildContext context) {
+    final pharma = context.pharma;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => page));
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              _CrystalAvatar(accent: accent, icon: icon, picture: picture),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12.5, color: pharma.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, color: pharma.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PrivacyControlsScreen extends StatelessWidget {
+  const _PrivacyControlsScreen();
+
+  void _storageError(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Could not update private storage. Please retry.'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
+    final pharma = context.pharma;
+    final headerColor = cs.brightness == Brightness.dark
+        ? Colors.white
+        : cs.onSurface;
+
+    return SectionScaffold(
+      accent: pharma.mode2Primary,
+      appBar: AppBar(
+        flexibleSpace: const GlassHeader(),
+        foregroundColor: headerColor,
+        title: Text('Privacy', style: TextStyle(color: headerColor)),
+      ),
+      body: ListView(
+        padding: sectionInsets(context, 8),
+        children: [
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  title: const Text('Share app error reports'),
+                  subtitle: const Text(
+                    'Send only the error category to PharmaSafe while signed in. No photos, answers or error messages.',
+                  ),
+                  value: state.diagnostics,
+                  onChanged: (enabled) async {
+                    try {
+                      await state.setDiagnostics(enabled);
+                    } catch (_) {
+                      if (context.mounted) _storageError(context);
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  title: const Text('Save scan history'),
+                  subtitle: const Text(
+                    'Keep up to 30 checks for this account on this device. Turning this off keeps older checks.',
+                  ),
+                  value: state.saveHistory,
+                  onChanged: (enabled) async {
+                    try {
+                      await state.setSaveHistory(enabled);
+                    } catch (_) {
+                      if (context.mounted) _storageError(context);
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                const ListTile(
+                  title: Text('Photos and results'),
+                  subtitle: Text(
+                    'Photos go to the server for analysis. History and saved routines are encrypted on this device and exclude photos. You can still save a routine manually.',
+                  ),
+                ),
+                ListTile(
+                  leading: Icon(Icons.delete_outline, color: cs.error),
+                  title: Text(
+                    'Clear saved data',
+                    style: TextStyle(color: cs.error),
+                  ),
+                  onTap: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                        title: const Text('Clear saved data?'),
+                        content: const Text(
+                          'This deletes your scan history and saved routine on this device. Your account and gallery photos are kept.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialog, false),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialog, true),
+                            child: const Text('Delete'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    try {
+                      await state.clearHistory();
+                      await state.clearSavedRoutine();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Saved data cleared.')),
+                        );
+                      }
+                    } catch (_) {
+                      if (context.mounted) _storageError(context);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
+
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:pharmasafe_app/services/api_client.dart';
@@ -71,6 +73,29 @@ void main() {
     expect(requests, 1);
   });
 
+  test(
+    'Password changes require server confirmation before sign-out',
+    () async {
+      var expired = false;
+      final state = _AccountState((request) async {
+        expect(request.url.path, '/api/v1/auth/change-password/');
+        expect(request.headers['Authorization'], 'Bearer test');
+        final body = jsonDecode(request.body);
+        expect(body['new_password'], 'replacement');
+        return body['password'] == 'correct'
+            ? http.Response('{"changed":true}', 200)
+            : http.Response('{}', 400);
+      }, () => expired = true);
+      await expectLater(
+        state.changePassword('wrong', 'replacement'),
+        throwsA(isA<ApiException>()),
+      );
+      expect(expired, isFalse);
+      await state.changePassword('correct', 'replacement');
+      expect(expired, isTrue);
+    },
+  );
+
   test('Deletion clears only the confirmed account and signs out', () async {
     var expired = false;
     const vault = FlutterSecureStorage();
@@ -82,6 +107,14 @@ void main() {
           ? http.Response('{"deleted":true}', 200)
           : http.Response('{}', 400);
     }, () => expired = true);
+    await state.saveProfile('Local name', base64Decode('AQID'));
+    final reopened = _AccountState(
+      (_) async => http.Response('{}', 200),
+      () {},
+    );
+    await reopened.init();
+    expect(reopened.displayName, 'Local name');
+    expect(reopened.profilePicture, [1, 2, 3]);
     await expectLater(
       state.deleteAccount('wrong'),
       throwsA(isA<ApiException>()),
@@ -91,6 +124,7 @@ void main() {
     expect(await state.deleteAccount('correct'), isTrue);
     expect(expired, isTrue);
     expect(await vault.read(key: 'pharmasafe_scan_history_one'), isNull);
+    expect(await vault.read(key: 'local_profile_one'), isNull);
     expect(await vault.read(key: 'pharmasafe_scan_history_two'), 'untouched');
   });
 
@@ -131,6 +165,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const AccountGate());
+    expect(find.bySemanticsLabel('PharmaSafe'), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
+    await tester.pumpAndSettle();
     expect(find.text('Skin & Wound Photo Scan'), findsNothing);
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
@@ -412,6 +449,8 @@ void main() {
     );
 
     // Open Settings and switch theme Dark -> Light -> System Default
+    expect(find.byTooltip('Scan history'), findsNothing);
+    expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
@@ -424,6 +463,37 @@ void main() {
     expect(find.text('Eczema Screening'), findsNothing);
     expect(find.text('Clear All'), findsNothing);
 
+    expect(find.text('Delete account'), findsNothing);
+    expect(find.text('Sign out'), findsNothing);
+    await tester.tap(find.text('Account Management'));
+    await tester.pumpAndSettle();
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Delete account'), findsOneWidget);
+    expect(find.text('Sign out'), findsOneWidget);
+    await tester.tap(find.text('Display name'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'New name');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(appState.displayName, 'New name');
+    expect(appState.username, 'tester');
+    await tester.tap(find.text('Change password'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'current');
+    await tester.enterText(fields.at(1), 'replacement');
+    await tester.enterText(fields.at(2), 'different');
+    await tester.tap(find.text('Save password'));
+    await tester.pumpAndSettle();
+    expect(find.text('New passwords do not match.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('New name'), findsOneWidget);
+    expect(find.text('Dark Theme'), findsNothing);
+    await tester.tap(find.text('App Theme'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dark Theme'));
     await tester.pumpAndSettle();
     expect(appState.themeMode, ThemeMode.dark);
@@ -435,8 +505,49 @@ void main() {
     await tester.tap(find.text('System Default'));
     await tester.pumpAndSettle();
     expect(appState.themeMode, ThemeMode.system);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('System Default'), findsOneWidget);
+    expect(find.text('Dark Theme'), findsNothing);
+
+    expect(find.text('Save scan history'), findsNothing);
+    await tester.ensureVisible(find.text('Privacy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privacy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share app error reports'), findsOneWidget);
+    expect(find.text('Save scan history'), findsOneWidget);
+    await tester.ensureVisible(find.text('Clear saved data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear saved data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(appState.history, hasLength(1));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Privacy Policy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privacy Policy'));
+    await tester.pump();
+    await tester.runAsync(() => rootBundle.loadString('assets/privacy.md'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account information'), findsOneWidget);
+    await tester.tap(find.text('Photos and assessment answers'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('When you request an assessment'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     // Tap History button -> navigates to History page
+    await tester.scrollUntilVisible(
+      find.text('History'),
+      -150,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Scan History'), findsOneWidget);
@@ -449,6 +560,14 @@ void main() {
     expect(find.text('Skin Scan Details'), findsOneWidget);
     expect(find.text('Eczema / Dermatitis Screening'), findsOneWidget);
     expect(find.text('Visual AI Top-3 Differential'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('First Aid & Safe Care'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('First Aid & Safe Care'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Apply fragrance-free ceramide cream.'),
       250,

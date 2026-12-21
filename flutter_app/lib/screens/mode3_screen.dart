@@ -80,6 +80,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
   }
 
   Future<void> _runAnalysis({String? focusTrait}) async {
+    if (_loading) return;
     final bytes = _imageBytes;
     if (bytes == null) {
       setState(
@@ -90,6 +91,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
 
     setState(() {
       _loading = true;
+      if (focusTrait == null) _result = null;
       _error = null;
     });
 
@@ -180,11 +182,10 @@ class _Mode3ScreenState extends State<Mode3Screen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
     final quizOpts = state.catalog.mode3QuizOptions;
     final pharma = context.pharma;
     final saved = _scan == 0 && _imageBytes == null ? state.savedRoutine : null;
-    final displayedResult = _result ?? saved;
+    final displayedResult = _result ?? (_loading ? null : saved);
     final showingSavedOnly = _result == null && saved != null;
 
     return SectionScaffold(
@@ -197,13 +198,7 @@ class _Mode3ScreenState extends State<Mode3Screen> {
           onPressed: () => context.read<AppState>().goBackTab(),
         ),
         title: const Text('Skincare Studio'),
-        actions: [
-          TextButton.icon(
-            onPressed: _loading ? null : _newScan,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('New scan'),
-          ),
-        ],
+        actions: [ScanReset(onPressed: _loading ? null : _newScan)],
       ),
       body: ListView(
         key: ValueKey(_scan),
@@ -230,28 +225,14 @@ class _Mode3ScreenState extends State<Mode3Screen> {
                       ),
                     ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _loading
-                              ? null
-                              : () => _pickSelfie(ImageSource.camera),
-                          icon: const Icon(Icons.photo_camera_front_rounded),
-                          label: const Text('Selfie'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _loading
-                              ? null
-                              : () => _pickSelfie(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_rounded),
-                          label: const Text('Gallery'),
-                        ),
-                      ),
-                    ],
+                  PhotoActions(
+                    selfie: true,
+                    camera: _loading
+                        ? null
+                        : () => _pickSelfie(ImageSource.camera),
+                    gallery: _loading
+                        ? null
+                        : () => _pickSelfie(ImageSource.gallery),
                   ),
                 ],
               ),
@@ -366,46 +347,13 @@ class _Mode3ScreenState extends State<Mode3Screen> {
           ),
           const SizedBox(height: 14),
 
-          if (_error != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: pharma.emergency.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: pharma.emergency.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Text(
-                _error!,
-                style: TextStyle(color: pharma.emergency, fontSize: 13.5),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _loading ? null : () => _runAnalysis(),
-              icon: _loading
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: cs.brightness == Brightness.dark
-                            ? Colors.black
-                            : Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.spa_rounded),
-              label: Text(
-                _loading
-                    ? 'Building Your Routine...'
-                    : 'Analyze Skin & Build Routine',
-              ),
-            ),
+          AssessmentAction(
+            busy: _loading,
+            error: _error,
+            onTap: () => _runAnalysis(),
+            label: 'Analyze Skin & Build Routine',
+            activity: 'Reviewing your selfie…',
+            icon: Icons.spa_rounded,
           ),
 
           if (displayedResult != null) ...[

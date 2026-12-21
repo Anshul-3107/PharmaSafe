@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../widgets/pharma_widgets.dart';
 import 'settings_screen.dart';
-import 'history_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -40,18 +39,11 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Scan history',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const HistoryScreen()),
-                    ),
-                    icon: const Icon(Icons.history_rounded),
-                  ),
-                  IconButton(
                     tooltip: 'Settings',
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const SettingsScreen()),
                     ),
-                    icon: const Icon(Icons.settings_outlined),
+                    icon: const Icon(Icons.menu_rounded),
                   ),
                 ],
               ),

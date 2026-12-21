@@ -150,6 +150,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",
         "delete_account": "5/min",
+        "change_password": "5/min",
         "crash_report": "5/hour",
         "register": "5/hour",
         "anon": os.environ.get("PHARMASAFE_THROTTLE_ANON", "120/min"),

@@ -85,6 +85,8 @@ class _Mode2ScreenState extends State<Mode2Screen> {
 
     setState(() {
       _loading = true;
+      _mode2Result = null;
+      _fusionResult = null;
       _error = null;
     });
 
@@ -251,13 +253,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
               ? 'Combined Photo & Symptom Scan'
               : 'Medical Skin Scan',
         ),
-        actions: [
-          TextButton.icon(
-            onPressed: _loading ? null : _newScan,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('New scan'),
-          ),
-        ],
+        actions: [ScanReset(onPressed: _loading ? null : _newScan)],
       ),
       body: ListView(
         key: ValueKey(_scan),
@@ -336,28 +332,14 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _loading
-                              ? null
-                              : () => _pickImage(ImageSource.camera),
-                          icon: const Icon(Icons.photo_camera_rounded),
-                          label: const Text('Camera'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _loading
-                              ? null
-                              : () => _pickImage(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_rounded),
-                          label: const Text('Gallery'),
-                        ),
-                      ),
-                    ],
+                  PhotoActions(
+                    selfie: false,
+                    camera: _loading
+                        ? null
+                        : () => _pickImage(ImageSource.camera),
+                    gallery: _loading
+                        ? null
+                        : () => _pickImage(ImageSource.gallery),
                   ),
                   const SizedBox(height: 10),
                   CheckboxListTile(
@@ -489,49 +471,17 @@ class _Mode2ScreenState extends State<Mode2Screen> {
             const SizedBox(height: 14),
           ],
 
-          if (_error != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: pharma.emergency.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: pharma.emergency.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Text(
-                _error!,
-                style: TextStyle(color: pharma.emergency, fontSize: 13.5),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _loading ? null : _runScan,
-              icon: _loading
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: cs.brightness == Brightness.dark
-                            ? Colors.black
-                            : Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.biotech_rounded),
-              label: Text(
-                _loading
-                    ? 'Running AI Screening...'
-                    : ((pending != null && pending.hasAnySymptom) ||
-                          _quickChips.isNotEmpty)
-                    ? 'Analyze Photo + Symptoms'
-                    : 'Analyze Skin Photo',
-              ),
-            ),
+          AssessmentAction(
+            busy: _loading,
+            error: _error,
+            onTap: _runScan,
+            label:
+                ((pending != null && pending.hasAnySymptom) ||
+                    _quickChips.isNotEmpty)
+                ? 'Analyze Photo + Symptoms'
+                : 'Analyze Skin Photo',
+            activity: 'Checking your photo…',
+            icon: Icons.biotech_rounded,
           ),
 
           if (_mode2Result != null) ...[
@@ -553,6 +503,7 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                 status: _mode2Result!.status,
               ),
               const SizedBox(height: 12),
+              SafetyGuidance(triage: _mode2Result!.triage),
               if (_fusionResult?.fusion != null) ...[
                 FusionComparisonCard(fusion: _fusionResult!.fusion!),
                 const SizedBox(height: 12),
@@ -574,7 +525,10 @@ class _Mode2ScreenState extends State<Mode2Screen> {
                 ),
               ],
               const SizedBox(height: 12),
-              TriageGuidanceCards(triage: _mode2Result!.triage),
+              TriageGuidanceCards(
+                includeSafety: false,
+                triage: _mode2Result!.triage,
+              ),
             ],
           ],
           if (cs.brightness == Brightness.dark) const SizedBox.shrink(),

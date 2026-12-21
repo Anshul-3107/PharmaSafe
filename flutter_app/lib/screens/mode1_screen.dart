@@ -210,6 +210,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
     final revision = _revision;
     setState(() {
       _loading = true;
+      _result = null;
       _error = null;
     });
 
@@ -328,13 +329,7 @@ class _Mode1ScreenState extends State<Mode1Screen> {
           onPressed: () => context.read<AppState>().goBackTab(),
         ),
         title: const Text('Symptom Check'),
-        actions: [
-          TextButton.icon(
-            onPressed: _loading ? null : _reset,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('New scan'),
-          ),
-        ],
+        actions: [ScanReset(onPressed: _loading ? null : _reset)],
       ),
       body: ListView(
         key: ValueKey(_scan),
@@ -549,44 +544,13 @@ class _Mode1ScreenState extends State<Mode1Screen> {
             const SizedBox(height: 12),
           ],
 
-          if (_error != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: pharma.emergency.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: pharma.emergency.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Text(
-                _error!,
-                style: TextStyle(color: pharma.emergency, fontSize: 13.5),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _loading ? null : _analyze,
-              icon: _loading
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: cs.brightness == Brightness.dark
-                            ? Colors.black
-                            : Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.psychology_rounded),
-              label: Text(
-                _loading ? 'Analyzing Symptoms...' : 'Analyze My Symptoms',
-              ),
-            ),
+          AssessmentAction(
+            busy: _loading,
+            error: _error,
+            onTap: _analyze,
+            label: 'Analyze My Symptoms',
+            activity: 'Reviewing your symptoms…',
+            icon: Icons.psychology_rounded,
           ),
 
           if (_result != null) ...[
@@ -598,6 +562,8 @@ class _Mode1ScreenState extends State<Mode1Screen> {
               ),
             const SizedBox(height: 12),
 
+            if (_result!.triage != null)
+              SafetyGuidance(triage: _result!.triage!),
             // Seamless Next Mode Routing Card
             if (_result!.recommendedNextMode == 'mode2_photo_scan') ...[
               _NextStepActionCard(
@@ -630,7 +596,10 @@ class _Mode1ScreenState extends State<Mode1Screen> {
             ),
             const SizedBox(height: 12),
             if (_result!.triage != null)
-              TriageGuidanceCards(triage: _result!.triage!),
+              TriageGuidanceCards(
+                includeSafety: false,
+                triage: _result!.triage!,
+              ),
           ],
         ],
       ),

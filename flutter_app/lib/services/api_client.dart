@@ -63,6 +63,7 @@ class PharmaSafeApiClient {
     String action, {
     String? username,
     String? password,
+    String? newPassword,
   }) async {
     final url = _uri('/auth/$action/');
     try {
@@ -70,7 +71,11 @@ class PharmaSafeApiClient {
           .post(
             url,
             headers: _headers(isJson: true),
-            body: jsonEncode({'username': ?username, 'password': ?password}),
+            body: jsonEncode({
+              'username': ?username,
+              'password': ?password,
+              'new_password': ?newPassword,
+            }),
           )
           .timeout(const Duration(seconds: 12));
       return _decodeJson(response);

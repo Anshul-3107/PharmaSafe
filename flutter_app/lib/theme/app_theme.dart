@@ -44,9 +44,9 @@ class PharmaColors extends ThemeExtension<PharmaColors> {
     mode2Secondary: Color(0xFF207E70),
     mode3Primary: Color(0xFF814365),
     mode3Secondary: Color(0xFF985477),
-    selfCare: Color(0xFF2B8566),
-    pharmacist: Color(0xFFC27419),
-    urgentCare: Color(0xFFCC5624),
+    selfCare: Color(0xFF1D7053),
+    pharmacist: Color(0xFF905009),
+    urgentCare: Color(0xFFA43E14),
     emergency: Color(0xFFBF3B3B),
     surfaceElevated: Color(0xFFFFFFFF),
     borderSubtle: Color(0xFFDBE5E1),
@@ -229,6 +229,7 @@ class AppTheme {
       canvasColor: scaffoldBg,
       extensions: [pharmaColors],
       appBarTheme: AppBarTheme(
+        titleSpacing: 8,
         backgroundColor: scaffoldBg,
         foregroundColor: scheme.onSurface,
         elevation: 0,
@@ -271,7 +272,9 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark ? Colors.white.withValues(alpha: .055) : Colors.white70,
+        fillColor: isDark
+            ? Colors.white.withValues(alpha: .055)
+            : Colors.white70,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,

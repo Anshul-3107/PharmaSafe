@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 import 'screens/account_screen.dart';
 import 'screens/mode1_screen.dart';
 import 'screens/mode2_screen.dart';
@@ -12,34 +13,8 @@ import 'screens/mode3_screen.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await AppState.migrateLocalRecords();
-  } catch (_) {
-    runApp(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Private storage is unavailable. Unlock your device and try again.',
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(onPressed: main, child: const Text('Retry')),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return;
-  }
   runApp(const AccountGate());
 }
 
@@ -51,6 +26,7 @@ class AccountGate extends StatefulWidget {
 
 class _AccountGateState extends State<AccountGate> {
   AppState? active;
+  bool ready = false;
   Timer? expiry;
   final _previousFlutter = FlutterError.onError;
   final _previousAsync = PlatformDispatcher.instance.onError;
@@ -106,7 +82,12 @@ class _AccountGateState extends State<AccountGate> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
       darkTheme: AppTheme.darkTheme(),
-      home: AccountScreen(onSuccess: open),
+      home: ready
+          ? AccountScreen(onSuccess: open)
+          : SplashScreen(
+              initialize: AppState.migrateLocalRecords,
+              onReady: () => setState(() => ready = true),
+            ),
     );
   }
 }
@@ -157,7 +138,27 @@ class PharmaSafeShell extends StatelessWidget {
         }
       },
       child: Scaffold(
-        body: IndexedStack(index: state.activeTabIndex, children: _screens),
+        body: IndexedStack(
+          index: state.activeTabIndex,
+          children: [
+            for (final (i, screen) in _screens.indexed)
+              TickerMode(
+                enabled: i == state.activeTabIndex,
+                child: AnimatedSlide(
+                  offset: i == state.activeTabIndex
+                      ? Offset.zero
+                      : const Offset(0, .015),
+                  curve: Curves.easeOutCubic,
+                  duration:
+                      i != state.activeTabIndex ||
+                          MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  child: screen,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
