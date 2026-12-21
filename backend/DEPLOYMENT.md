@@ -1,5 +1,7 @@
 # PharmaSafe on a dedicated Windows host
 
+For Railway, use the [Railway deployment guide](../docs/railway.md) and the repository-root Dockerfile. The Windows commands below assume a local Caddy proxy.
+
 Run one Waitress process behind one same-host Caddy proxy. Use a dedicated host without untrusted local users. Waitress trusts one loopback hop for client IP and scheme. Do not put another proxy in front without reviewing that trust boundary and quota attribution. Keep USB development on a separate machine.
 
 ## Provision

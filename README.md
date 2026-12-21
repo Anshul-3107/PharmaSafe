@@ -9,6 +9,7 @@
   <a href="#how-a-skin-scan-works">Architecture</a> &nbsp; · &nbsp;
   <a href="#model-results">Benchmarks</a> &nbsp; · &nbsp;
   <a href="#run-locally">Quick start</a> &nbsp; · &nbsp;
+  <a href="docs/railway.md">Railway deployment</a> &nbsp; · &nbsp;
   <a href="#privacy-and-security">Privacy</a>
 </p>
 
@@ -197,6 +198,10 @@ flutter run
 ```
 
 Create a test account in the app. Use synthetic inputs for development. The USB connection uses local HTTP in debug builds. Release builds require HTTPS and a signing key.
+
+## Deploy to Railway
+
+The [manual deployment guide](docs/railway.md) covers the CPU Docker image, private model bucket, PostgreSQL, readiness checks and signed Android builds. Start with `python backend/railway_assets.py check` on the machine that holds the trained weights. The [inventory](backend/railway_models.json) contains names, sizes and hashes only. A fresh clone needs access to the reviewed private assets.
 
 ## Verification
 

@@ -1,5 +1,12 @@
-param([switch]$CreateKey, [switch]$Preview, [uri]$ApiUrl, [switch]$ResolveDependencies)
+param(
+    [switch]$CreateKey, [switch]$Preview, [uri]$ApiUrl,
+    [string]$RailwayDomain, [switch]$ResolveDependencies
+)
 $ErrorActionPreference = 'Stop'
+if ($PSBoundParameters.ContainsKey('RailwayDomain')) {
+    if ($CreateKey -or $Preview -or $ApiUrl) { throw 'Use -RailwayDomain alone or with -ResolveDependencies.' }
+    $ApiUrl = & "$PSScriptRoot\railway_check.ps1" -RailwayDomain $RailwayDomain
+}
 if (!$IsWindows -and $env:OS -ne 'Windows_NT') { throw 'Windows DPAPI required' }
 if (!$env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
 $dir = Join-Path $env:LOCALAPPDATA 'PharmaSafe\Signing'

@@ -5,6 +5,7 @@ from django.urls import path
 from .views import (
     FusionAnalyzeView,
     HealthView,
+    readiness,
     Mode1CatalogView,
     Mode1TriageView,
     Mode2AnalyzeView,
@@ -19,6 +20,7 @@ urlpatterns = [
     path("auth/change-password/", ChangePassword.as_view()),
     path("diagnostics/", CrashReport.as_view()),
     path("health/", HealthView.as_view(), name="api-health"),
+    path("ready/", readiness, name="api-readiness"),
     path("mode1/catalog/", Mode1CatalogView.as_view(), name="mode1-catalog"),
     path("mode1/triage/", Mode1TriageView.as_view(), name="mode1-triage"),
     path("mode2/analyze/", Mode2AnalyzeView.as_view(), name="mode2-analyze"),

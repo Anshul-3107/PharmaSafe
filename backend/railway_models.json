@@ -1,0 +1,82 @@
+{
+  "artifacts/mode1_symptom_triage_v4/best_mode1_triage.joblib": {
+    "sha256": "c585094d0de3a3c4fd1c38edd4b19ab54a80085a0897fd7110505d764b3afd20",
+    "size": 2378607
+  },
+  "artifacts/mode2_convnext_tiny_v3/best_mode2_convnext_tiny.pt": {
+    "sha256": "4fda6e1d94252222ceeead885145e67f704c28c42bbb0638b5dcd8f59d57b518",
+    "size": 111403599
+  },
+  "artifacts/mode2_convnext_tiny_v4/candidate.json": {
+    "sha256": "8ea9857d5ad0a0a9d168c4c00f1a90791462fb569219436e8fa2faff21317952",
+    "size": 41826
+  },
+  "artifacts/mode2_gate_v52/best.pt": {
+    "sha256": "6a879445d87205e9b32746ca5e97bed21e585c64a5e4337e23b7afd499fc2ab4",
+    "size": 17007893
+  },
+  "artifacts/mode3_efficientnet_v2_s/best_mode3_efficientnet_v2_s.pt": {
+    "sha256": "0fc1904d819bd85e7c5d3cac59630903d00ef6d3588dd420af5bdf41c6f80df0",
+    "size": 81672839
+  },
+  "datasets/mode1_v4/minilm/config.json": {
+    "sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+    "size": 612
+  },
+  "datasets/mode1_v4/minilm/model.safetensors": {
+    "sha256": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db",
+    "size": 90868376
+  },
+  "datasets/mode1_v4/minilm/special_tokens_map.json": {
+    "sha256": "303df45a03609e4ead04bc3dc1536d0ab19b5358db685b6f3da123d05ec200e3",
+    "size": 112
+  },
+  "datasets/mode1_v4/minilm/tokenizer.json": {
+    "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+    "size": 466247
+  },
+  "datasets/mode1_v4/minilm/tokenizer_config.json": {
+    "sha256": "acb92769e8195aabd29b7b2137a9e6d6e25c476a4f15aa4355c233426c61576b",
+    "size": 350
+  },
+  "datasets/mode1_v4/minilm/vocab.txt": {
+    "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+    "size": 231508
+  },
+  "datasets/mode2_ood/clipseg/config.json": {
+    "sha256": "c023375966d31b3b1392764f7bd91df47098ce19f62f11b0263d8eedcf708bcd",
+    "size": 4732
+  },
+  "datasets/mode2_ood/clipseg/merges.txt": {
+    "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+    "size": 524619
+  },
+  "datasets/mode2_ood/clipseg/model.safetensors": {
+    "sha256": "d00ca85d6b859f9d07b7cfb8ef26fe9771cb275b34c9368f2ecf603139307f55",
+    "size": 603049496
+  },
+  "datasets/mode2_ood/clipseg/preprocessor_config.json": {
+    "sha256": "4fb09ebcfd7651205ca8299b993c30088e5535ef350a72d46c5c4580eeac0440",
+    "size": 380
+  },
+  "datasets/mode2_ood/clipseg/special_tokens_map.json": {
+    "sha256": "c4864a9376a8401918425bed71fc14fc0e81f9b59ec45c1cf96cccb2df508eac",
+    "size": 472
+  },
+  "datasets/mode2_ood/clipseg/tokenizer_config.json": {
+    "sha256": "4c75d57fd9bd0be8478ad2d6f8b9cebdd4a45338eb108547329c2b6333476ca6",
+    "size": 974
+  },
+  "datasets/mode2_ood/clipseg/vocab.json": {
+    "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+    "size": 1059962
+  },
+  "datasets/mode2_ood/yunet.onnx": {
+    "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+    "size": 232589
+  },
+  "torch/hub/checkpoints/convnext_tiny-983f1562.pth": {
+    "sha256": "983f1562536e84ff750a1576fb08e54de751dbf2e17c0d8a4a13704341fdcd3d",
+    "size": 114419221
+  }
+}

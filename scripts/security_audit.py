@@ -62,6 +62,12 @@ def main():
         raise ValueError("Refresh the runtime snapshot")
     packages = yaml.safe_load((ROOT / "flutter_app/pubspec.lock").read_text(encoding="utf8"))["packages"]
     pairs = [("PyPI", *line.split("==")) for line in versions.splitlines()]
+    # Include Railway-only pins without requiring cloud SDKs in the local ML environment.
+    for name in ("requirements-railway.txt", "requirements-bucket.txt"):
+        for line in (ROOT / "backend" / name).read_text(encoding="utf8").splitlines():
+            if "==" in line:
+                pairs.append(("PyPI", *line.split("==")))
+    pairs = list(dict.fromkeys(pairs))
     pairs.extend(("Pub", name, item["version"]) for name, item in packages.items()
                  if item["source"] == "hosted")
     if not any(ec == "Pub" for ec, _, _ in pairs) or not versions.strip():
